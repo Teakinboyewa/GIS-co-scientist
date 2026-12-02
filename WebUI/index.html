@@ -73,7 +73,7 @@
                 <!-- Hidden for now. Handbook Studio still asks for this key when Claude Agent SDK is selected. -->
                 <div class="config-section" style="display:none;">
                     <h3>Anthropic API Key</h3>
-                    <p class="config-hint" style="margin:0 0 8px; font-style:italic;">Only needed to select "Claude Agent SDK" as the provider in Handbook Studio. Get one from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic's console</a>.</p>
+                    <p class="config-hint" style="margin:0 0 8px; font-style:italic;">Only needed to select "Claude Agent SDK" as the provider in Data Source Handbook Studio. Get one from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic's console</a>.</p>
                     <div id="anthropic-API-key-input" style="display:flex; gap:8px; align-items:center;">
                         <input type="password" id="anthropic-API-key" placeholder="Enter your Anthropic API key" style="flex:1;" autocomplete="off">
                         <script>(function(){ var k=localStorage.getItem('agm_anthropic_api_key'); if(k) document.getElementById('anthropic-API-key').value=k; })();</script>
@@ -975,7 +975,7 @@
                 <button type="button" class="exp2-close" onclick="HandbookStudioMode.close()" aria-label="Close Data Source Handbook Studio">&times;</button>
             </div>
         </header>
-        <nav class="exp2-tabs" aria-label="Handbook Studio sections">
+        <nav class="exp2-tabs" aria-label="Data Source Handbook Studio sections">
             <button class="active" data-hbs-tab="setup" onclick="HandbookStudioMode.switchTab('setup')">
                 <span>1</span><strong>Setup</strong><small>Source &amp; retrieval task</small>
             </button>

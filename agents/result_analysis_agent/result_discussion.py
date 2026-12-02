@@ -340,9 +340,9 @@ def generate_discussion(ctx):
             messages.append(ToolMessage(content=str(result), tool_call_id=tc["id"]))
 
     # Extract markdown and strip internal [REF_N] markers
-    import re
+    from utils.citation_tools import strip_ref_markers
     discussion_md = response.content if hasattr(response, "content") else str(response)
-    discussion_md = re.sub(r'\s*\[REF_\d+\]', '', discussion_md)
+    discussion_md = strip_ref_markers(discussion_md)
 
     # Save
     out_dir = resolve_output_dir(ctx)

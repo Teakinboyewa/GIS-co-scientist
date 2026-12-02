@@ -414,6 +414,39 @@ def conclusion_node(state: ManuscriptState) -> dict:
     )
 
 
+def _compile_references_safely(ctx, body: str, unmarked_text: str = "") -> str:
+    """Compile References without ever raising.
+
+    Runs after every section has been written, so a failure here must not
+    stop the manuscript from being assembled and saved.
+    """
+    try:
+        refs_md = compile_references(ctx, body, unmarked_text=unmarked_text)
+        if not refs_md or not refs_md.strip():
+            raise RuntimeError("Reference compiler returned empty content.")
+        return refs_md
+    except Exception as e:
+        err_msg = f"{type(e).__name__}: {e}"
+        task_manager.log(ctx, f"[MANUSCRIPT] References FAILED — {err_msg}")
+        _stream(
+            ctx,
+            f"\n⚠️ **References failed:** {err_msg}\n"
+            f"_The manuscript is still saved; re-run Update Manuscript to rebuild the list._\n",
+            "ms_references",
+        )
+        _emit_event(ctx, {
+            "type": "manuscript_section_error",
+            "section": "references",
+            "error": err_msg,
+            "step": "ms_references",
+        })
+        return (
+            "## References\n\n"
+            f"_[Reference compilation failed: {err_msg}. "
+            f"Re-run via Update Manuscript to regenerate.]_\n"
+        )
+
+
 def references_node(state: ManuscriptState) -> dict:
     ctx = state["ctx"]
     drafted = dict(state.get("drafted_sections", {}))
@@ -421,7 +454,7 @@ def references_node(state: ManuscriptState) -> dict:
 
     # Assemble the body (without references) so the LLM can scan for placeholders
     body = _assemble_body(drafted)
-    refs_md = compile_references(ctx, body)
+    refs_md = _compile_references_safely(ctx, body)
     drafted["references"] = refs_md
 
     _emit_event(ctx, {
@@ -518,7 +551,7 @@ def _assemble_body(drafted: dict) -> str:
 
 def _assemble_full(drafted: dict) -> str:
     """Assemble ALL sections into the final manuscript."""
-    import re
+    from utils.citation_tools import strip_ref_markers
     parts = []
     for key in _SECTION_ORDER:
         content = drafted.get(key, "")
@@ -526,7 +559,7 @@ def _assemble_full(drafted: dict) -> str:
             parts.append(content.strip())
     manuscript = "\n\n---\n\n".join(parts)
     # Strip internal [REF_N] tracking markers — the inline (Author, Year) citation remains
-    manuscript = re.sub(r'\s*\[REF_\d+\]', '', manuscript)
+    manuscript = strip_ref_markers(manuscript)
     # Renumber figures and tables in reading order (first-mention appearance)
     # so Figure 1 is the first one the reader sees, not whichever one happened
     # to sort first at catalog-build time.
@@ -861,8 +894,7 @@ def _detect_stale_sections(ctx) -> list:
     current = _compute_input_fingerprints(ctx)
     stored = (ctx.get("artifacts", {}) or {}).get("manuscript_fingerprints", {}) or {}
 
-    existing_manuscript = ctx.get("artifacts", {}).get("manuscript_content", "")
-    existing_sections = _parse_existing_sections(existing_manuscript) if existing_manuscript else {}
+    existing_sections, _ = _load_existing_sections(ctx)
 
     stale = []
     for section, deps in _SECTION_DEPENDENCIES.items():
@@ -926,9 +958,11 @@ def build_update_manuscript_pipeline(ctx, sections_to_update=None, show_graph=Fa
                 "sections_updated": [],
             }
 
-    # Load existing drafted sections from the saved manuscript
-    existing_manuscript = ctx.get("artifacts", {}).get("manuscript_content", "")
-    existing_sections = _parse_existing_sections(existing_manuscript) if existing_manuscript else {}
+    # Load the sections that are not being rewritten. Prefer the raw
+    # checkpoints: the assembled manuscript has had its [REF_N] markers
+    # stripped and its figures renumbered, so reusing it dropped the
+    # citations of unchanged sections from References.
+    existing_sections, unmarked_sections = _load_existing_sections(ctx)
 
     task_manager.log(ctx, f"[MANUSCRIPT UPDATE] Updating sections: {sections_to_update}")
 
@@ -1015,9 +1049,15 @@ def build_update_manuscript_pipeline(ctx, sections_to_update=None, show_graph=Fa
                 "step": step_tag,
             })
 
-    # Always recompile references if any section changed
+    # Always recompile references if any section changed. Sections recovered
+    # from the assembled manuscript have no markers, so their citations are
+    # matched by inline (Author, Year) text instead.
     body = _assemble_body(drafted)
-    drafted["references"] = compile_references(ctx, body)
+    unmarked_text = "\n\n".join(
+        drafted[name] for name in unmarked_sections
+        if name not in sections_to_update and drafted.get(name)
+    )
+    drafted["references"] = _compile_references_safely(ctx, body, unmarked_text)
 
     # Stream a header tagged ms_assemble so the frontend creates the
     # "Full Manuscript" card before the manuscript_complete event arrives,
@@ -1062,6 +1102,47 @@ def build_update_manuscript_pipeline(ctx, sections_to_update=None, show_graph=Fa
         "drafted_sections": drafted,
         "sections_updated": sections_to_update,
     }
+
+
+_CHECKPOINTED_SECTIONS = (
+    "title_abstract", "introduction", "methodology",
+    "results", "discussion", "conclusion",
+)
+
+
+def _load_existing_sections(ctx):
+    """Return ``(sections, unmarked)`` for the previously written manuscript.
+
+    Each written section is checkpointed raw to
+    ``output_dir/manuscript_sections/<name>.md``, still carrying its [REF_N]
+    markers and catalog figure numbers. Those checkpoints are used first.
+    A section with no checkpoint (older runs) falls back to the assembled
+    ``manuscript_content``; its name is returned in ``unmarked`` because its
+    markers were stripped at assembly.
+    """
+    manuscript = ctx.get("artifacts", {}).get("manuscript_content", "") or ""
+    sections = _parse_existing_sections(manuscript) if manuscript else {}
+    unmarked = set(sections) - {"references", "spatial_assumptions"}
+
+    try:
+        ckpt_dir = os.path.join(resolve_output_dir(ctx), "manuscript_sections")
+    except Exception:
+        ckpt_dir = ""
+    for name in _CHECKPOINTED_SECTIONS:
+        path = os.path.join(ckpt_dir, f"{name}.md") if ckpt_dir else ""
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+        except Exception as e:
+            task_manager.log(ctx, f"[MANUSCRIPT UPDATE] Could not read checkpoint {path}: {e}")
+            continue
+        if content.strip():
+            sections[name] = content.strip()
+            unmarked.discard(name)
+
+    return sections, unmarked
 
 
 def _parse_existing_sections(manuscript: str) -> dict:

@@ -529,15 +529,20 @@ def write_conclusion(ctx, drafted_sections=None):
 
 # ── References (unchanged — uses citation_store directly) ──────────────────
 
-def compile_references(ctx, full_manuscript: str):
+def compile_references(ctx, full_manuscript: str, unmarked_text: str = ""):
     """
     Build the References section from the citation store populated by
     pre-registration + any additional add_citation calls during writing.
 
+    ``unmarked_text`` is manuscript text whose [REF_N] markers were already
+    stripped (sections recovered from an older assembled manuscript). Its
+    citations are matched by their inline (Author, Year) form instead.
+
     Falls back to an LLM pass if the citation store is empty.
     """
-    import re
-    from utils.citation_tools import format_apa_reference
+    from utils.citation_tools import (
+        format_apa_reference, ref_numbers_in, ref_numbers_by_inline_citation,
+    )
 
     stream_cb = ctx.get("_stream_callback")
     task_manager.log(ctx, "[MANUSCRIPT] Compiling references...")
@@ -548,15 +553,27 @@ def compile_references(ctx, full_manuscript: str):
         task_manager.log(ctx, "[MANUSCRIPT] No citation store found — using LLM to compile references.")
         return _compile_references_llm(ctx, full_manuscript)
 
-    # Find which [REF_N] markers actually appear in the manuscript
-    used_refs = set(re.findall(r'\[REF_(\d+)\]', full_manuscript))
+    # Find which REF numbers the manuscript actually cites
+    used_refs = ref_numbers_in(full_manuscript)
+    if unmarked_text:
+        used_refs |= ref_numbers_by_inline_citation(unmarked_text, citation_store)
+
+    unknown = sorted(used_refs - set(map(str, citation_store.keys())), key=int)
+    if unknown:
+        task_manager.log(
+            ctx,
+            "[MANUSCRIPT] WARNING: manuscript cites REF number(s) not in the "
+            f"citation store: {', '.join('REF_' + n for n in unknown)}",
+        )
 
     lines = ["## References\n"]
+    listed = 0
     for ref_num in sorted(citation_store.keys(), key=int):
-        if ref_num not in used_refs:
+        if str(ref_num) not in used_refs:
             continue
         paper = citation_store[ref_num]
         lines.append(format_apa_reference(paper, ref_num))
+        listed += 1
 
     refs_md = "\n\n".join(lines)
 
@@ -564,7 +581,7 @@ def compile_references(ctx, full_manuscript: str):
         stream_cb("  Compiling references from citation store...\n")
         stream_cb(refs_md)
 
-    task_manager.log(ctx, f"[MANUSCRIPT] {len(used_refs)} references compiled from citation store.")
+    task_manager.log(ctx, f"[MANUSCRIPT] {listed} references compiled from citation store.")
     return refs_md
 
 

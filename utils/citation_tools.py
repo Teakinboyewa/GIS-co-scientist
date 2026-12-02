@@ -570,3 +570,56 @@ def format_apa_reference(paper, ref_num):
     if doi:
         ref += f" https://doi.org/{doi}"
     return ref
+
+
+# ── [REF_N] tracking markers ────────────────────────────────────────────────
+#
+# Writers tag each citation with an internal marker, e.g. "(Smith, 2020) [REF_3]".
+# Models do not always keep the exact form: Case4 produced
+# "[REF_1 not pre-registered]", and grouped forms like "[REF_3, REF_5]" or
+# "[REF_3; REF_5]" also occur. Each bracket group that starts with REF_<n> is
+# one marker; every REF_<n> inside it counts as a citation.
+
+REF_MARKER_RE = re.compile(r"\[\s*REF_\d+[^\]\n]*\]")
+_REF_NUMBER_RE = re.compile(r"REF_(\d+)")
+
+
+def ref_numbers_in(text):
+    """Return the set of REF numbers (as strings) cited in ``text``."""
+    nums = set()
+    for marker in REF_MARKER_RE.findall(text or ""):
+        nums.update(_REF_NUMBER_RE.findall(marker))
+    return nums
+
+
+def strip_ref_markers(text):
+    """Remove every [REF_...] marker, keeping the inline (Author, Year) text."""
+    return re.sub(r"[ \t]*" + REF_MARKER_RE.pattern, "", text or "")
+
+
+def ref_numbers_by_inline_citation(text, citation_store):
+    """Return REF numbers whose inline citation appears in ``text`` without a
+    marker, e.g. "(Severen, 2021)" or "Severen (2021)".
+
+    Used for manuscript sections that were saved after their markers were
+    stripped, so their citations still reach the reference list. Papers with
+    no authors are skipped: "Unknown, 2015" would match too loosely.
+    """
+    text = text or ""
+    found = set()
+    for ref_num, paper in (citation_store or {}).items():
+        authors = paper.get("authors") or []
+        year = paper.get("year")
+        if not authors or not year:
+            continue
+        inline = format_authors_inline(authors)
+        names = [inline]
+        if " and " in inline:
+            names.append(inline.replace(" and ", " & "))
+        for name in names:
+            n = re.escape(name)
+            y = re.escape(str(year))
+            if re.search(rf"{n},? {y}[a-z]?\b|{n} \({y}[a-z]?\)", text):
+                found.add(str(ref_num))
+                break
+    return found

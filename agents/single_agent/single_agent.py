@@ -486,7 +486,8 @@ def finalize_manuscript(ctx, task_manager=None):
     with open(os.path.join(output_dir, "manuscript_agent_raw.md"), "w", encoding="utf-8") as f:
         f.write(raw)
 
-    manuscript = re.sub(r'\s*\[REF_\d+\]', '', raw)
+    from utils.citation_tools import strip_ref_markers
+    manuscript = strip_ref_markers(raw)
     manuscript = _renumber_in_reading_order(manuscript)
     manuscript = _strip_dangling_figure_refs(manuscript)
     manuscript = _ensure_blank_line_before_tables(manuscript)

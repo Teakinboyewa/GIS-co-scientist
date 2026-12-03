@@ -67,6 +67,7 @@ presentation = { model = "gpt-6-luna", reasoning_effort = "low" }
 presentation_update = { model = "gpt-6-luna", reasoning_effort = "low" }
 discussion = { model = "gpt-6-luna", reasoning_effort = "low" }
 discussion_update = { model = "gpt-6-luna", reasoning_effort = "low" }
+digest = { model = "gpt-6-luna", reasoning_effort = "low" }    # read one result table into checked findings
 
 [manuscript]                                                   # Reporting Agent
 literature_curation = { model = "gpt-6-luna", reasoning_effort = "low" }

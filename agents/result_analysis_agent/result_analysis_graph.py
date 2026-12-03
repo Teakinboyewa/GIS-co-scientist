@@ -5,7 +5,10 @@ Collates execution results and prepares the figure catalog so the
 manuscript pipeline can write directly from raw data.
 
 Nodes:
-  collate_results → prepare_figures
+  collate_results → prepare_figures → build_digest
+
+build_digest reads each result file into checked findings
+(result_digest.py); the manuscript writers work from those.
 """
 
 import json
@@ -122,6 +125,36 @@ def figures_node(state: ResultAnalysisState) -> dict:
     return {}
 
 
+def digest_node(state: ResultAnalysisState) -> dict:
+    """Read the result files into checked findings (result_digest.py)."""
+    ctx = state["ctx"]
+    _stream(ctx, "Reading result files into a checked digest...\n", "ra_digest")
+    from agents.result_analysis_agent.result_digest import build_result_digest
+
+    def _log(msg):
+        task_manager.log(ctx, f"[RESULT DIGEST] {msg}")
+        _stream(ctx, f"  {msg}\n")
+
+    try:
+        digest = build_result_digest(ctx, log=_log)
+    except Exception as e:      # the manuscript rebuilds it if missing
+        task_manager.log(ctx, f"[RESULT DIGEST] Failed (non-fatal): {type(e).__name__}: {e}")
+        _stream(ctx, f"  Result digest failed: {e}\n")
+        return {}
+
+    event_cb = ctx.get("_event_callback")
+    if event_cb:
+        event_cb({
+            "type": "result_digest",
+            "counts": digest.get("counts", {}),
+            "objectives": [{"key": o["key"], "title": o["title"], "status": o["status"],
+                            "findings": len(o["findings"]), "missing": len(o["missing"])}
+                           for o in digest.get("objectives", [])],
+            "step": "ra_digest",
+        })
+    return {}
+
+
 # ── Build Graph ───────────────────────────────────────────────────────────────
 
 def build_result_analysis_graph(ctx, show_graph=True):
@@ -137,10 +170,12 @@ def build_result_analysis_graph(ctx, show_graph=True):
 
     workflow.add_node("collate_results", collate_node)
     workflow.add_node("prepare_figures", figures_node)
+    workflow.add_node("build_digest", digest_node)
 
     workflow.add_edge(START, "collate_results")
     workflow.add_edge("collate_results", "prepare_figures")
-    workflow.add_edge("prepare_figures", END)
+    workflow.add_edge("prepare_figures", "build_digest")
+    workflow.add_edge("build_digest", END)
 
     graph = workflow.compile()
 

@@ -285,6 +285,25 @@ def _curate_and_expand_literature(ctx, *, max_follow_up_queries: int = 3,
     return papers
 
 
+def _ensure_result_digest(ctx):
+    """Make sure the brief is built from a current result digest.
+
+    Result Analysis normally builds it; this covers runs from before the
+    digest existed and runs whose steps changed since. Never raises: without
+    a digest the writers fall back to the collated results.
+    """
+    from agents.result_analysis_agent.result_digest import ensure_result_digest
+
+    def _log(msg):
+        task_manager.log(ctx, f"[RESULT DIGEST] {msg}")
+        _stream(ctx, f"  {msg}\n")
+
+    try:
+        ensure_result_digest(ctx, log=_log)
+    except Exception as e:
+        task_manager.log(ctx, f"[MANUSCRIPT] Result digest unavailable (non-fatal): {type(e).__name__}: {e}")
+
+
 # ── Node Functions ───────────────────────────────────────────────────────────
 
 # Heading map used to render a clean placeholder when a section fails so later
@@ -807,6 +826,7 @@ def build_manuscript_pipeline(ctx, show_graph=True):
     #    stats, figure catalog, and pre-registers all literature as citations).
     #    This eliminates the per-section data-fetch tool calls that were the
     #    main source of latency.
+    _ensure_result_digest(ctx)
     try:
         _stream(ctx, "\nBuilding manuscript brief (pre-extracting all data)...\n")
         brief = build_manuscript_brief(ctx)
@@ -980,6 +1000,7 @@ def build_update_manuscript_pipeline(ctx, sections_to_update=None, show_graph=Fa
                 task_manager.log(ctx, f"[MANUSCRIPT UPDATE] Literature curation skipped: {e}")
 
     # Rebuild the manuscript brief so updated sections see fresh pre-extracted data.
+    _ensure_result_digest(ctx)
     try:
         build_manuscript_brief(ctx)
     except Exception as e:

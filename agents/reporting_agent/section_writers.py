@@ -31,6 +31,7 @@ from agents.reporting_agent.manuscript_tools import (
     build_manuscript_brief,
     render_research_context,
     render_collated_results,
+    render_result_digest_block,
     render_results_scope_only,
     render_environment_manifest,
     render_data_summary,
@@ -257,15 +258,25 @@ def _preamble(*, has_literature_tools: bool, has_escape_hatch: bool) -> str:
 def write_title_abstract(ctx, drafted_sections=None):
     """Generate the Title and Abstract — single-shot, no tools."""
     brief = _get_brief(ctx)
+    digest_block = render_result_digest_block(brief, include_layers=False)
+
+    if digest_block:
+        # The digest carries the checked findings and each objective's status;
+        # the collated step record and file stats are not needed alongside it.
+        evidence = digest_block + "\n"
+    else:
+        evidence = (
+            f"### Collated Execution Results (full step outputs)\n"
+            f"```json\n{render_collated_results(brief)}\n```\n\n"
+            f"{render_output_file_stats(brief)}\n"
+        )
 
     user_message = (
         _preamble(has_literature_tools=False, has_escape_hatch=False) +
         "Write the research title and structured abstract for this manuscript "
         "using the data below.\n\n"
         f"### Research Context\n```json\n{render_research_context(brief)}\n```\n\n"
-        f"### Collated Execution Results (full step outputs)\n"
-        f"```json\n{render_collated_results(brief)}\n```\n\n"
-        f"{render_output_file_stats(brief)}\n"
+        f"{evidence}"
     )
 
     return _run_pure_writer(
@@ -397,6 +408,16 @@ def write_results(ctx, drafted_sections=None):
         "Hypotheses: ABSENT — OMIT Hypothesis Assessment paragraphs entirely. Do not invent hypotheses."
     )
 
+    digest_block = render_result_digest_block(brief)
+    if digest_block:
+        evidence = digest_block + "\n"
+    else:
+        evidence = (
+            f"### Collated Results (full step outputs — extract numbers from here)\n"
+            f"```json\n{render_collated_results(brief)}\n```\n\n"
+            f"{render_output_file_stats(brief)}\n\n"
+        )
+
     user_message = (
         _preamble(has_literature_tools=False, has_escape_hatch=True) +
         "Write the Results section using the data below. Weave figures and "
@@ -408,9 +429,7 @@ def write_results(ctx, drafted_sections=None):
         f"### Research Context\n```json\n{render_research_context(brief)}\n```\n\n"
         f"### Figure Catalog (includes kind='table' previews to embed inline)\n"
         f"{render_figure_catalog(brief)}\n\n"
-        f"### Collated Results (full step outputs — extract numbers from here)\n"
-        f"```json\n{render_collated_results(brief)}\n```\n\n"
-        f"{render_output_file_stats(brief)}\n\n"
+        f"{evidence}"
         f"{drafted_block}\n"
     )
 

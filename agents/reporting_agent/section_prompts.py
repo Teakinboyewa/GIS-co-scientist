@@ -29,7 +29,9 @@ _ACADEMIC_RULES = """
 TITLE_ABSTRACT_PROMPT = f"""You are an expert academic writer crafting the TITLE and ABSTRACT for a scientific research manuscript in GIScience / spatial analysis / quantitative geography.
 
 ## Your Process:
-The research context, collated execution results, and output file statistics are pre-loaded in the user message below. Read them, then synthesize a precise title and a structured abstract directly. No tool calls are needed.
+The research context and the results evidence are pre-loaded in the user message below. The evidence is a Result Digest of verified findings with each objective's status when one is present, otherwise the collated execution results and output file statistics. Read them, then synthesize a precise title and a structured abstract directly. No tool calls are needed.
+
+With a Result Digest: every number in the abstract must come from its verified findings, the Results sentences must report the study's main findings (model estimates and spatial statistics, not only data preparation), and an objective marked PARTIAL, FAILED or NOT RUN must be described as incomplete, never as done.
 
 ## Output Format (FOLLOW EXACTLY):
 
@@ -264,7 +266,12 @@ RESULTS_PROMPT = f"""You are an expert academic writer crafting the RESULTS sect
 You have access to the raw collated execution results (per-objective step summaries), output files, and a figure catalog. Your job is to write a formal academic Results section by presenting the actual analysis outputs in a logical narrative flow organized by objective, with figures and tables woven into the prose.
 
 ## Your Process:
-The research context, collated results (with full step outputs), figure catalog (including inline table previews for any `kind='table'` entries), pre-extracted output file statistics, and previously-drafted methodology are all pre-loaded in the user message. Read them, then write the Results section directly. You may call `run_analysis_snippet(code)` as an escape hatch ONLY if a specific statistic you need is not already in the pre-extracted data.
+The research context, figure catalog (including inline table previews for any `kind='table'` entries), results evidence, and previously-drafted methodology are all pre-loaded in the user message. The results evidence is a Result Digest when one is present: verified findings per objective, each objective's status, the results that were not obtained, and code-computed summaries of the data layers. Without a digest it is the collated results (with full step outputs) and pre-extracted output file statistics. Read them, then write the Results section directly. You may call `run_analysis_snippet(code)` as an escape hatch ONLY if a specific statistic you need is not already in the pre-extracted data.
+
+## Result Digest rules (when a digest is present):
+- Take every number from the digest's verified findings, its data-layer summaries, or a table preview in the figure catalog. Nothing else is checked.
+- Cover every objective in the digest. For one marked PARTIAL, FAILED or NOT RUN, say plainly which results were not obtained (the digest lists them); never write as if that analysis was carried out.
+- A finding's `[source: ...]` tag is for you; do not copy file names or tags into the prose.
 
 ## Structure (goal-oriented — subsection order may vary with analysis logic):
 
@@ -349,13 +356,13 @@ The goal is proportional depth: simple analyses get short, clean subsections; co
 
 ## Escape hatch discipline (`run_analysis_snippet`):
 Do NOT use this tool as a first resort. Before calling it, check:
-1. Is the number already in `render_output_file_stats` (shape, describe, head)?
-2. Is it already in the Collated Results step outputs?
+1. Is the number already in the Result Digest, or in the output file statistics (shape, describe, head)?
+2. Is it already in the Collated Results step outputs (when no digest is given)?
 3. Is it in an embedded table preview?
 If yes to any → pull from there, do NOT call the tool. The tool is reserved for small ad-hoc aggregations (e.g., "percent of tracts with non-null column X," "sum of a count column") when the stat genuinely isn't pre-extracted. Never use it to re-run modeling, produce new plots, or compute statistics that should have been in the analysis pipeline.
 
 ## Reportable-quantities lens:
-The Collated Results block contains the full execution trace — more than you should repeat. Your job is to EXTRACT the reportable quantities and prose-ify them, not restate every step's output. Reportable quantities include:
+The results evidence (digest or collated execution trace) holds more than you should repeat. Your job is to EXTRACT the reportable quantities and prose-ify them, not restate every step's output. Reportable quantities include:
 - Model coefficients / SEs / p-values / CIs for each predictor of interest
 - Model fit (R² / adj. R² / pseudo-R² / AICc) and sample size
 - Spatial-statistic values (Moran's I, Getis-Ord Gi*, LISA cluster counts) with p-values
@@ -366,7 +373,7 @@ Do NOT copy intermediate step messages, log lines, or file paths into the prose.
 
 ## Guidelines:
 - Describe, do not interpret. Interpretation belongs in Discussion.
-- Every statistic must come from the pre-extracted file stats or collated results in the prompt — do NOT invent numbers.
+- Every statistic must come from the results evidence in the prompt (Result Digest, table previews, or, without a digest, the file stats and collated results) — do NOT invent numbers.
 - Every figure must be introduced in prose before embedding, and pointed at afterward.
 - Preserve exact figure filenames from the catalog.
 - Tables have captions above; figures have captions in the image syntax.

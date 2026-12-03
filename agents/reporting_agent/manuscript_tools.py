@@ -201,6 +201,9 @@ def build_manuscript_brief(ctx):
         "figure_catalog_text": figure_catalog_text,
         "literature": pre_searched,
         "literature_by_role": artifacts.get("literature_by_role", {}),
+        # Checked findings and objective status from the result digest
+        # (agents/result_analysis_agent/result_digest.py), when one exists.
+        "result_digest": artifacts.get("result_digest"),
         # Snapshot of citation_store keyed by ref_num — what the LLM should cite
         "citation_store_snapshot": {k: dict(v) for k, v in citation_store.items()},
     }
@@ -331,6 +334,23 @@ def render_research_context(brief, *, max_chars=8000):
     if brief.get("spatial_assumptions"):
         payload["spatial_assumptions"] = brief["spatial_assumptions"]
     return json.dumps(payload, indent=2, default=str)[:max_chars]
+
+
+def render_result_digest_block(brief, *, include_layers=True):
+    """The result digest as a prompt block, or "" when the run has none."""
+    digest = brief.get("result_digest")
+    if not digest:
+        return ""
+    from agents.result_analysis_agent.result_digest import render_result_digest
+    return (
+        "### Result Digest (verified findings — the source of truth for every number)\n"
+        "Each finding below was read from a result file and its numbers were "
+        "checked against that file. Report numbers ONLY from these findings or "
+        "from table previews in the figure catalog. An objective marked PARTIAL, "
+        "FAILED or NOT RUN must be reported as such: name the results that were "
+        "not obtained and never describe a missing analysis as done.\n\n"
+        + render_result_digest(digest, include_layers=include_layers)
+    )
 
 
 def render_collated_results(brief, *, max_chars=20000):

@@ -228,6 +228,30 @@ def list_conversations(limit=50, offset=0, user_id=None):
         conn.close()
 
 
+def caller_owns(convo, caller_user_id):
+    """Whether the caller owns ``convo`` (and may rename, delete or re-share it).
+
+    The desktop app's copy of this file treats every conversation in its
+    local database as the user's own; the web app has many users, so only
+    the conversation's owner counts."""
+    return bool(convo) and bool(caller_user_id) and convo.get('user_id') == caller_user_id
+
+
+def is_collaborator(conversation_id, user_id):
+    """True when ``user_id`` has joined this conversation from a shared link."""
+    if not conversation_id or not user_id:
+        return False
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM conversation_collaborators WHERE conversation_id = ? AND user_id = ?",
+            (conversation_id, user_id),
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
 def add_collaborator(conversation_id, user_id):
     """Add a user as a collaborator on a conversation (idempotent).
 

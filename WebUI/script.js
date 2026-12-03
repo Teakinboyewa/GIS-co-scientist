@@ -1,4 +1,9 @@
 // ── Feature Flags ────────────────────────────────────────────────
+
+// Shared data sources: the web app sends them to its admins' review queue;
+// the desktop app (its own copy of this file) proposes them to the GitHub
+// catalog as pull requests, which needs WebUI/catalog_github_api.py.
+const CATALOG_GITHUB_SUBMIT = false;
 const ENABLE_EDA = false; // Set to true to enable EDA functionality
 
 // When true, ignore the model/reasoning_effort picked in the UI and force
@@ -7995,7 +8000,7 @@ function _rebuildResearchPlanVizMessage(taskId, chatMessages) {
     flowTab.style.cssText = 'padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f0f0f0; color: #333; cursor: pointer; font-weight: 600; font-size: 0.9em;';
 
     const geoTab = document.createElement('button');
-    geoTab.textContent = 'AGM Geoprocessing Workflow';
+    geoTab.textContent = 'Geoprocessing Workflow';
     geoTab.className = 'rp-tab';
     geoTab.style.cssText = 'padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f0f0f0; color: #333; cursor: pointer; font-weight: 600; font-size: 0.9em;';
 
@@ -10340,10 +10345,15 @@ function getModeDisplayName(modeValue) {
     return map[modeValue] || (modeValue.charAt(0).toUpperCase() + modeValue.slice(1));
 }
 
+// The Research-mode "Baseline" selector (spatial-knowledge pilot conditions
+// B0-B3, P and ablations). Hidden for now: Research runs as the original mode
+// (B0, no integration). Set to true to bring the selector back.
+const SHOW_SPATIAL_BASELINES = false;
+
 function updateSpatialBaselineVisibility(modeValue) {
     const control = document.getElementById('spatial-condition-control');
     const baseline = document.getElementById('spatial-condition-select');
-    const isResearch = modeValue === 'research';
+    const isResearch = SHOW_SPATIAL_BASELINES && modeValue === 'research';
     if (control) control.hidden = !isResearch;
     if (baseline) {
         baseline.disabled = !isResearch;
@@ -10351,18 +10361,27 @@ function updateSpatialBaselineVisibility(modeValue) {
     }
 }
 
+// Every mode looks like Research mode: the per-mode themes in styles.css
+// (body.mode-spatial-analysis, body.mode-data-retrieval, body.mode-chat)
+// changed fonts, colours and buttons from mode to mode. Set to false to bring
+// the themes back.
+const UNIFORM_MODE_STYLE = true;
+
+function _setModeTheme(cls, on) {
+    document.body.classList.toggle(cls, !UNIFORM_MODE_STYLE && !!on);
+}
+
 function selectModeFromDropdown(modeValue, modeLabel) {
     updateSpatialBaselineVisibility(modeValue);
     const radio = document.querySelector(`input[name="intent-mode"][value="${modeValue}"]`);
     if (radio) radio.checked = true;
 
-    // Scope the focused analysis-workspace presentation to Spatial Analysis.
-    document.body.classList.toggle('mode-spatial-analysis', modeValue === 'task');
-    // Data Retrieval had no theme hook at all, so it inherited generic styling
-    // plus whatever colours its panels declared inline — which is why it read
-    // as a different product from Spatial Analysis.
-    document.body.classList.toggle('mode-data-retrieval', modeValue === 'data_retriever');
-    document.body.classList.toggle('mode-chat', modeValue === 'chat');
+    // Per-mode visual themes (body.mode-spatial-analysis / mode-data-retrieval /
+    // mode-chat in styles.css). Off while UNIFORM_MODE_STYLE is true, so every
+    // mode uses Research mode's fonts, colours and buttons.
+    _setModeTheme('mode-spatial-analysis', modeValue === 'task');
+    _setModeTheme('mode-data-retrieval', modeValue === 'data_retriever');
+    _setModeTheme('mode-chat', modeValue === 'chat');
 
     try { localStorage.setItem('agm_intent_mode', modeValue); } catch (e) {}
 
@@ -10388,13 +10407,12 @@ function selectModeFromDropdown(modeValue, modeLabel) {
 }
 
 function updateAutonomousToggleState(modeValue) {
-    document.body.classList.toggle('mode-spatial-analysis', modeValue === 'task');
+    _setModeTheme('mode-spatial-analysis', modeValue === 'task');
     // Data Retrieval had no theme hook at all, so it inherited generic styling
     // plus whatever colours its panels declared inline — which is why it read
     // as a different product from Spatial Analysis.
-    document.body.classList.toggle('mode-data-retrieval', modeValue === 'data_retriever');
-    document.body.classList.toggle('mode-chat', modeValue === 'chat');
-    _syncSpatialWorkspaceChrome(modeValue);
+    _setModeTheme('mode-data-retrieval', modeValue === 'data_retriever');
+    _setModeTheme('mode-chat', modeValue === 'chat');
     // Auto Data switch appears only for the modes that use it.
     const autoDataRow = document.getElementById('auto-data-toggle-row');
     if (autoDataRow) autoDataRow.hidden = !AUTO_DATA_MODES.includes(modeValue);
@@ -10413,33 +10431,6 @@ function updateAutonomousToggleState(modeValue) {
             localStorage.setItem('agm_autonomous_mode', 'false');
         }
     }
-}
-
-function _syncSpatialWorkspaceChrome(modeValue) {
-    const chatSection = document.querySelector('.chat-section');
-    const chatMessages = document.getElementById('chat-messages');
-    if (!chatSection || !chatMessages) return;
-    let chrome = document.getElementById('sa-workspace-chrome');
-    if (!chrome) {
-        chrome = document.createElement('div');
-        chrome.id = 'sa-workspace-chrome';
-        chrome.className = 'sa-workspace-chrome';
-        chrome.innerHTML = `
-            <div class='sa-workspace-mark' aria-hidden='true'>
-                <svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='1.8'>
-                    <path d='M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20z'/>
-                    <path d='M9 4v13.5M15 6.5V20'/>
-                </svg>
-            </div>
-            <div class='sa-workspace-copy'>
-                <strong>Spatial Analysis</strong>
-                <span>Plan, execute, and inspect geoprocessing results</span>
-            </div>
-            <div class='sa-workspace-state'><span></span> Analysis workspace</div>
-        `;
-        chatSection.insertBefore(chrome, chatMessages);
-    }
-    chrome.hidden = modeValue !== 'task';
 }
 
 // Reasoning effort options per model
@@ -10829,19 +10820,22 @@ function _convoIsShared(convo) {
 }
 
 /** Lightweight sidebar toast for conversation actions (rename, share, …). */
-function _convoToast(msg) {
+function _convoToast(msg, { prefix = '✓ ', durationMs = 2500 } = {}) {
     const existing = document.getElementById('convo-toast');
     if (existing) existing.remove();
     const toast = document.createElement('div');
     toast.id = 'convo-toast';
     toast.className = 'convo-toast';
-    toast.textContent = '✓ ' + msg;
+    toast.textContent = prefix + msg;
     document.body.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('show'));
-    setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => toast.remove(), 300);
-    }, 2500);
+    // durationMs = 0 keeps the toast until the next one replaces it.
+    if (durationMs > 0) {
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, durationMs);
+    }
 }
 
 /** Render a skeleton placeholder while conversations load. */
@@ -11187,7 +11181,8 @@ async function loadConversationList() {
 
 /**
  * Build a single conversation card element: icon, title, message preview,
- * relative timestamp and an overflow menu (Rename / Share / Delete).
+ * relative timestamp and an actions menu (Rename / Export / Delete), opened
+ * from the ⋯ button or by right-clicking the card.
  */
 function _buildConversationCard(convo) {
     const item = document.createElement('div');
@@ -11242,7 +11237,7 @@ function _buildConversationCard(convo) {
         _setConversationPinned(convo);
     };
 
-    // Overflow menu button (⋯) — Rename / Share / Delete.
+    // Overflow menu button (⋯) — Rename / Export / Delete.
     const menuBtn = document.createElement('button');
     menuBtn.className = 'conversation-menu-btn';
     menuBtn.innerHTML = '⋯';
@@ -11260,15 +11255,22 @@ function _buildConversationCard(convo) {
     item.appendChild(actions);
 
     item.onclick = () => loadConversation(convo.id);
+    // Right-click opens the same menu as ⋯ instead of the browser's own.
+    item.oncontextmenu = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        _toggleConversationMenu(item, convo, { forceOpen: true });
+    };
     return item;
 }
 
-/** Open/close the per-conversation action menu (Rename / Share / Delete). */
-function _toggleConversationMenu(item, convo) {
+/** Open/close the per-conversation action menu (Rename / Export / Delete).
+ *  forceOpen (right-click) always (re)opens it rather than toggling it shut. */
+function _toggleConversationMenu(item, convo, { forceOpen = false } = {}) {
     const existing = item.querySelector('.conversation-menu');
     // Close any open menu elsewhere first.
     document.querySelectorAll('.conversation-menu').forEach(m => m.remove());
-    if (existing) return;
+    if (existing && !forceOpen) return;
 
     const menu = document.createElement('div');
     menu.className = 'conversation-menu';
@@ -11287,8 +11289,9 @@ function _toggleConversationMenu(item, convo) {
     };
 
     menu.appendChild(mkItem('Rename', '', () => _renameConversation(convo, item)));
-    menu.appendChild(mkItem('Share', '', () => _shareConversation(convo)));
-    menu.appendChild(mkItem('Delete', 'danger', () => deleteConversation(convo.id)));
+    menu.appendChild(mkItem('Share link', '', () => _shareConversation(convo)));
+    menu.appendChild(mkItem('Export to file', '', () => _exportConversation(convo)));
+    menu.appendChild(mkItem('Delete', 'danger', () => deleteConversation(convo.id, convo)));
 
     item.appendChild(menu);
 
@@ -11393,6 +11396,92 @@ async function _shareConversation(convo) {
     }
 }
 
+
+/**
+ * Export a conversation (messages, uploaded data and outputs) to a .zip the
+ * user can send to someone, who opens it with Import. The server builds the
+ * file, then the page downloads it by a one-time link — a plain download
+ * can't carry the API key header.
+ */
+async function _exportConversation(convo) {
+    _convoToast('Preparing export…', { prefix: '', durationMs: 0 });
+    try {
+        const resp = await fetch(`${API_BASE_URL}/api/conversations/${convo.id}/export`, {
+            method: 'POST',
+            // Saved keys, so the server can remove them from the file.
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ saved_keys: {
+                ...getSavedDataSourceKeys(),
+                _anthropic: localStorage.getItem('agm_anthropic_api_key') || '',
+            } }),
+        });
+        let data = {};
+        try { data = await resp.json(); } catch (_) { /* non-JSON error page */ }
+        if (!resp.ok || !data.success) {
+            throw new Error(data.error || `Export failed (HTTP ${resp.status})`);
+        }
+        const a = document.createElement('a');
+        a.href = `${API_BASE_URL}${data.download_url}`;
+        a.download = data.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        const mb = (data.summary && data.summary.bundle_bytes || 0) / (1024 * 1024);
+        _convoToast(`Exported ${data.filename} (${mb < 1 ? '<1' : mb.toFixed(0)} MB) to your Downloads folder`,
+            { durationMs: 6000 });
+    } catch (err) {
+        console.error('Export failed:', err);
+        _convoToast(err.message || 'Export failed', { prefix: '', durationMs: 6000 });
+    }
+}
+
+/** Open the file picker for Import. */
+function openConversationImport() {
+    const input = document.getElementById('convo-import-input');
+    if (!input) return;
+    input.value = '';
+    input.click();
+}
+
+/** Import a conversation .zip made by Export, then open it. */
+async function importConversationFile(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!localStorage.getItem('agm_openai_api_key')) {
+        _convoToast('Add your API key in Settings before importing a conversation',
+            { prefix: '', durationMs: 6000 });
+        return;
+    }
+    _convoToast(`Importing ${file.name}…`, { prefix: '', durationMs: 0 });
+    try {
+        const form = new FormData();
+        form.append('bundle', file);
+        const resp = await fetch(`${API_BASE_URL}/api/conversations/import`, {
+            method: 'POST',
+            body: form,
+        });
+        let data = {};
+        try { data = await resp.json(); } catch (_) { /* non-JSON error page */ }
+        if (resp.status === 409 && data.conversation_id && !data.deleted) {
+            // Already here (e.g. imported before): open the existing copy.
+            _convoToast(data.error, { prefix: '', durationMs: 6000 });
+            await loadConversation(data.conversation_id);
+            return;
+        }
+        if (!resp.ok || !data.success) {
+            throw new Error(data.error || `Import failed (HTTP ${resp.status})`);
+        }
+        _convoToast(`Imported “${data.conversation.title}”`, { durationMs: 4000 });
+        await loadConversationList();
+        await loadConversation(data.conversation.id);
+    } catch (err) {
+        console.error('Import failed:', err);
+        _convoToast(err.message || 'Import failed', { prefix: '', durationMs: 6000 });
+    } finally {
+        input.value = '';
+    }
+}
+
 /**
  * Load a past conversation and replay its messages into the chat area.
  */
@@ -11449,9 +11538,9 @@ async function loadConversation(conversationId) {
         try {
             const convoMode = data.conversation && data.conversation.mode;
             if (convoMode) {
-                document.body.classList.toggle('mode-spatial-analysis', convoMode === 'task');
-                document.body.classList.toggle('mode-data-retrieval', convoMode === 'data_retriever');
-                document.body.classList.toggle('mode-chat', convoMode === 'chat');
+                _setModeTheme('mode-spatial-analysis', convoMode === 'task');
+                _setModeTheme('mode-data-retrieval', convoMode === 'data_retriever');
+                _setModeTheme('mode-chat', convoMode === 'chat');
             }
         } catch (_) {}
 
@@ -11715,8 +11804,15 @@ async function loadConversation(conversationId) {
 /**
  * Delete a conversation from the database and refresh the sidebar.
  */
-async function deleteConversation(conversationId) {
-    if (!confirm('Delete this conversation?')) return;
+async function deleteConversation(conversationId, convo) {
+    // An owner's delete removes the conversation and its files for good; a
+    // collaborator's only takes it out of their own sidebar.
+    const isOwner = !convo || convo.is_owner === 1 || convo.is_owner === true;
+    const question = isOwner
+        ? 'Delete this conversation?\n\nIts messages, uploaded data and outputs are removed '
+          + 'from this computer and can\'t be recovered. Export it first if you may need it again.'
+        : 'Remove this shared conversation from your list?\n\nThe owner\'s copy is not affected.';
+    if (!confirm(question)) return;
 
     try {
         const resp = await fetch(`${API_BASE_URL}/api/conversations/${conversationId}`, {
@@ -12361,16 +12457,20 @@ function addLayerToUI(layerData, layerIndex) {
     const layerIcon = document.createElement('span');
     layerIcon.textContent = '📄';
     layerIcon.className = 'layer-icon';
-    layerIcon.style.fontSize = '16px';
+    // Sizes come from styles.css (search --layer-name-size), next to the panel titles.
+    layerIcon.style.fontSize = 'var(--layer-icon-size, 14px)';
     layerIcon.style.flexShrink = '0';
     layerIcon.style.lineHeight = '1';
 
     const layerTitle = document.createElement('h3');
     layerTitle.textContent = layerData.name;
+    layerTitle.title = layerData.name;
     layerTitle.style.margin = '0';
-    layerTitle.style.fontSize = '0.9em';
+    layerTitle.style.fontSize = 'var(--layer-name-size, 12px)';
     layerTitle.style.lineHeight = '1.2';
-    layerTitle.style.maxWidth = '150px';
+    // Use the room up to the format badge (was capped at 150px), then "…".
+    layerTitle.style.minWidth = '0';
+    layerTitle.style.flex = '0 1 auto';
     layerTitle.style.overflow = 'hidden';
     layerTitle.style.textOverflow = 'ellipsis';
     layerTitle.style.whiteSpace = 'nowrap';
@@ -16096,6 +16196,27 @@ function showOutputInResultsPanel(stepIdx, stepDesc, output, status, errorMsg) {
     resultsContent.appendChild(container);
 }
 
+// Outline (non-filled) line icons for the preview header's buttons.
+const _ARTIFACT_ICONS = {
+    map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"/><path d="M9 4v13"/><path d="M15 6.5v13"/>',
+    download: '<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+};
+
+// A small outlined button with a line icon (Results & Artifacts preview).
+function _artifactActionButton(label, iconPaths, onClick, tooltip) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'artifact-action-btn';
+    btn.title = tooltip || label;
+    btn.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        iconPaths + '</svg><span></span>';
+    btn.querySelector('span').textContent = label;
+    btn.onclick = onClick;
+    return btn;
+}
+
 function previewArtifact(artifact) {
     addLog(`[User] Previewing artifact: ${getDisplayName(artifact.filename)}`, 'info');
 
@@ -16107,7 +16228,9 @@ function previewArtifact(artifact) {
 
     // Create preview container
     const previewContainer = document.createElement('div');
-    previewContainer.style.padding = '20px';
+    // No top/side padding: the Results panel already pads its content (15px),
+    // and 20px more here left a large gap above the file name.
+    previewContainer.style.padding = '0 0 12px';
     previewContainer.style.height = '100%';
     previewContainer.style.overflow = 'auto';
 
@@ -16120,19 +16243,20 @@ function previewArtifact(artifact) {
     header.style.borderBottom = '2px solid #ddd';
     header.style.paddingBottom = '10px';
 
+    header.style.gap = '8px 12px';
+    header.style.flexWrap = 'wrap';   // narrow panel: buttons go under the file name
+
     const title = document.createElement('h3');
     title.textContent = artifact.display_title || getDisplayName(artifact.filename);
-    title.style.margin = '0';
+    title.title = title.textContent;
+    title.className = 'artifact-preview-title';   // long names end in "…", buttons keep their size
     header.appendChild(title);
 
     const actions = document.createElement('div');
-    actions.style.display = 'flex';
-    actions.style.gap = '10px';
+    actions.className = 'artifact-preview-actions';
 
-    const downloadBtn = document.createElement('button');
-    downloadBtn.textContent = '⬇ Download';
-    downloadBtn.className = 'btn-secondary';
-    downloadBtn.onclick = () => window.open(url, '_blank');
+    const downloadBtn = _artifactActionButton('Download', _ARTIFACT_ICONS.download,
+        () => window.open(url, '_blank'), 'Download this file');
     actions.appendChild(downloadBtn);
 
     header.appendChild(actions);
@@ -16144,28 +16268,32 @@ function previewArtifact(artifact) {
 
     if (isGeospatial) {
         // Add to map button for geospatial files
-        const addToMapBtn = document.createElement('button');
-        addToMapBtn.textContent = '🗺️ Add to Map';
-        addToMapBtn.className = 'btn-primary';
-        addToMapBtn.onclick = () => addArtifactToMap(artifact, url, window.currentArtifacts);
+        const addToMapBtn = _artifactActionButton('Add to Map', _ARTIFACT_ICONS.map, async () => {
+            // Busy while loading (a second click can't add it twice), then a
+            // brief "Added" on the button itself instead of a chat message.
+            const label = addToMapBtn.querySelector('span');
+            addToMapBtn.disabled = true;
+            label.textContent = 'Adding…';
+            let ok = false;
+            try { ok = await addArtifactToMap(artifact, url, window.currentArtifacts); } catch (_) { ok = false; }
+            label.textContent = ok ? 'Added ✓' : 'Add to Map';
+            addToMapBtn.disabled = false;
+            if (ok) setTimeout(() => { label.textContent = 'Add to Map'; }, 1800);
+        }, 'Show this layer in the Map Viewer');
+        addToMapBtn.classList.add('primary');
         actions.insertBefore(addToMapBtn, downloadBtn);
 
         // Show geospatial file info
+        // Styled by .artifact-geo-info (sizes: search --preview-text-size in
+        // styles.css). Outline map icon, like the Add to Map button.
         const geoInfo = document.createElement('div');
-        geoInfo.style.padding = '20px';
-        geoInfo.style.background = '#e7f3ff';
-        geoInfo.style.borderRadius = '8px';
-        geoInfo.style.textAlign = 'center';
-
-        const icon = document.createElement('div');
-        icon.textContent = '🗺️';
-        icon.style.fontSize = '4em';
-        icon.style.marginBottom = '10px';
-        geoInfo.appendChild(icon);
-
-        const message = document.createElement('p');
-        message.innerHTML = `<strong>Geospatial File Detected</strong><br>Click "Add to Map" to visualize this layer in the map viewer.`;
-        geoInfo.appendChild(message);
+        geoInfo.className = 'artifact-geo-info';
+        geoInfo.innerHTML =
+            '<svg class="artifact-geo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            _ARTIFACT_ICONS.map + '</svg>' +
+            '<p><strong>Geospatial File Detected</strong><br>' +
+            'Click "Add to Map" to visualize this layer in the map viewer.</p>';
 
         previewContainer.appendChild(geoInfo);
 
@@ -16422,9 +16550,19 @@ function registerArtifactAsLayer(artifact, url, allArtifacts = null) {
     addLog(`[System] Result added to Data Layers: ${layerData.name}`, 'success');
 }
 
+// Short notice for map actions (Add to Map, layers re-loaded from Data
+// Layers, results shown automatically). These used to be chat messages, one
+// per click, which filled the conversation. Details stay in the log.
+function _mapNotice(text, isError = false) {
+    if (typeof _convoToast === 'function') {
+        _convoToast(text, { prefix: isError ? '' : '✓ ', durationMs: isError ? 6000 : 2500 });
+    }
+}
+
 async function addArtifactToMap(artifact, url, allArtifacts = null, options = {}) {
     const { registerLayer = true } = options;
     const displayName = getDisplayName(artifact.filename);
+    let added = false;   // returned, so the Add to Map button can confirm
     addLog(`[User] Adding ${displayName} to map viewer`, 'info');
 
     // Also surface this result in the Data Layers panel (skipped when this call
@@ -16454,11 +16592,12 @@ async function addArtifactToMap(artifact, url, allArtifacts = null, options = {}
             });
 
             addLog(`[Map] GeoPackage layer added: ${displayName}`, 'success');
-            addChatMessage(`Added ${displayName} to map viewer`, 'agm');
+            _mapNotice(`Added ${displayName} to the map`);
+            added = true;
 
         } catch (error) {
             addLog(`[Map] Error loading GeoPackage: ${error.message}`, 'error');
-            addChatMessage(`Error loading GeoPackage to map: ${error.message}`, 'agm');
+            _mapNotice(`Couldn't add ${displayName} to the map: ${error.message}`, true);
         }
     }
     else if (fileExtension === 'geojson' || fileExtension === 'json') {
@@ -16477,11 +16616,12 @@ async function addArtifactToMap(artifact, url, allArtifacts = null, options = {}
             });
 
             addLog(`[Map] GeoJSON layer added: ${displayName}`, 'success');
-            addChatMessage(`Added ${displayName} to map viewer`, 'agm');
+            _mapNotice(`Added ${displayName} to the map`);
+            added = true;
 
         } catch (error) {
             addLog(`[Map] Error loading GeoJSON: ${error.message}`, 'error');
-            addChatMessage(`Error loading GeoJSON to map: ${error.message}`, 'agm');
+            _mapNotice(`Couldn't add ${displayName} to the map: ${error.message}`, true);
         }
     }
     else if (fileExtension === 'shp') {
@@ -16529,10 +16669,11 @@ async function addArtifactToMap(artifact, url, allArtifacts = null, options = {}
 
             // Use the existing shapefile loading function
             loadShapefileComponents(files, baseName);
+            added = true;
 
         } catch (error) {
             addLog(`[Map] Error loading shapefile: ${error.message}`, 'error');
-            addChatMessage(`Error loading shapefile to map: ${error.message}`, 'agm');
+            _mapNotice(`Couldn't add ${displayName} to the map: ${error.message}`, true);
         }
     }
     else if (fileExtension === 'zip') {
@@ -16552,17 +16693,19 @@ async function addArtifactToMap(artifact, url, allArtifacts = null, options = {}
             });
 
             addLog(`[Map] ZIP layer added: ${displayName}`, 'success');
-            addChatMessage(`Added ${displayName} to map viewer`, 'agm');
+            _mapNotice(`Added ${displayName} to the map`);
+            added = true;
 
         } catch (error) {
             addLog(`[Map] Error loading ZIP: ${error.message}`, 'error');
-            addChatMessage(`Error loading ZIP to map: ${error.message}`, 'agm');
+            _mapNotice(`Couldn't add ${displayName} to the map: ${error.message}`, true);
         }
     }
     else {
         addLog(`[Map] Unsupported format for map display: ${fileExtension}`, 'warning');
-        addChatMessage(`Cannot display ${fileExtension.toUpperCase()} files on map`, 'agm');
+        _mapNotice(`${fileExtension.toUpperCase()} files can't be shown on the map`, true);
     }
+    return added;
 }
 
 // Convert artifact GeoPackage via backend
@@ -16595,14 +16738,14 @@ async function convertArtifactGeoPackage(file, layerName) {
                 geoJSON: result.geojson
             });
 
-            addChatMessage(`Added ${layerName} to map viewer (${result.feature_count} features)`, 'agm');
+            _mapNotice(`Added ${layerName} to the map (${result.feature_count} features)`);
         } else {
             throw new Error(result.error || 'Unknown error');
         }
 
     } catch (error) {
         addLog(`[Map] Error converting GeoPackage: ${error.message}`, 'error');
-        addChatMessage(`Error loading GeoPackage: ${error.message}`, 'agm');
+        _mapNotice(`Couldn't add ${layerName} to the map: ${error.message}`, true);
         throw error;
     }
 }
@@ -17975,7 +18118,9 @@ function _ensureFullViewStyles() {
             color: white; flex-shrink: 0;
         }
         #rp-fullview-overlay .fv-toolbar h3 {
-            margin: 0; font-size: 15px; flex: 1;
+            /* Not flex: 1 any more — the tabs sit right after the title, on the
+               left; the close button alone is pushed to the right. */
+            margin: 0 16px 0 0; font-size: 15px; flex: 0 0 auto;
             font-weight: 600; display: flex; align-items: center; gap: 8px;
         }
         #rp-fullview-overlay .fv-tab {
@@ -17997,7 +18142,7 @@ function _ensureFullViewStyles() {
             color: white; cursor: pointer; font-size: 18px;
             width: 34px; height: 34px; border-radius: 6px;
             display: flex; align-items: center; justify-content: center;
-            transition: all 0.15s; margin-left: 12px;
+            transition: all 0.15s; margin-left: auto;
         }
         #rp-fullview-overlay .fv-close-btn:hover {
             background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.5);
@@ -18129,14 +18274,42 @@ async function _openGeoprocessingDeepLink(conversationId) {
         const fc = await fetch(`${API_BASE_URL}/api/research-plan-flowchart/${taskId}`, { method: 'HEAD' });
         hideFlowchart = !fc.ok;
     } catch (_) { /* let the iframe report the error */ }
-    openResearchPlanFullView(src, taskId, { hideFlowchart });
+    // No research-plan flowchart means a Spatial Analysis run (see above).
+    openResearchPlanFullView(src, taskId, { hideFlowchart, spatial: hideFlowchart });
 }
 
 /**
  * Full-view for the Research Plan with Plan/Flowchart/Geoprocessing tab switching.
  */
+// Spatial Analysis: the saved geoprocessing page starts with its own
+// "Geoprocessing Workflow" heading (body > h1), which the tab above it already
+// says. Hide it whenever that page loads in this frame — in the chat card and
+// in the full view. Works for saved runs too: the page itself isn't changed.
+// (Research runs don't call this: there the heading is the research question.)
+function _hideGeoprocessingPageHeading(frame) {
+    if (!frame || frame.dataset.hidesGeoHeading) return;
+    frame.dataset.hidesGeoHeading = '1';
+    frame.addEventListener('load', () => {
+        try {
+            if (!/\/api\/research-plan-geoprocessing\//.test(frame.src)) return;
+            const doc = frame.contentDocument;
+            if (!doc || doc.getElementById('hide-geo-page-heading')) return;
+            const st = doc.createElement('style');
+            st.id = 'hide-geo-page-heading';
+            st.textContent = 'body > h1 { display: none !important; }';
+            (doc.head || doc.documentElement).appendChild(st);
+        } catch (_) { /* frame not reachable: leave the page as it is */ }
+    });
+}
+
+// Full view's "Copy link" button (copies a ?view=geoprocessing deep link).
+// Hidden for now; set to true to show it again.
+const SHOW_FULLVIEW_COPY_LINK = false;
+
 function openResearchPlanFullView(currentSrc, task_id, options = {}) {
-    const { hideFlowchart = false } = options;
+    // spatial: opened from Spatial Analysis — the toolbar shows just the tabs,
+    // Geoprocessing Workflow first (no "Research Plan" title).
+    const { hideFlowchart = false, spatial = false } = options;
     const { overlay, escHandler } = _createFullViewOverlay();
     const initialView = currentSrc.includes('/api/research-plan-geoprocessing/') ? 'geoprocessing'
         : currentSrc.includes('/api/research-plan-flowchart/') ? 'flowchart'
@@ -18147,19 +18320,29 @@ function openResearchPlanFullView(currentSrc, task_id, options = {}) {
         ? ''
         : `<button class="fv-tab ${active('flowchart')}" data-fv-view="flowchart">Flowchart</button>`;
 
+    const planTab = `<button class="fv-tab ${active('plan')}" data-fv-view="plan">Plan View</button>`;
+    const geoTab = `<button class="fv-tab ${active('geoprocessing')}" data-fv-view="geoprocessing">Geoprocessing Workflow</button>`;
+    const toolbarItems = spatial
+        ? `${geoTab}${planTab}`
+        : `<h3>${_fvIcon} Research Plan</h3>${planTab}${flowchartTab}${geoTab}`;
+
     overlay.innerHTML = `
         <div class="fv-toolbar">
-            <h3>${_fvIcon} Research Plan</h3>
-            <button class="fv-tab ${active('plan')}" data-fv-view="plan">Plan View</button>
-            ${flowchartTab}
-            <button class="fv-tab ${active('geoprocessing')}" data-fv-view="geoprocessing">AGM Geoprocessing Workflow</button>
+            ${toolbarItems}
             <button class="fv-close-btn" title="Close full view (Esc)">&times;</button>
         </div>
         <div class="fv-iframe-container">
             <iframe src="${currentSrc}" id="rp-fullview-iframe"></iframe>
         </div>
     `;
-    overlay.querySelector('.fv-close-btn').before(_makeCopyGeoLinkButton('fv-link-btn'));
+    // Spatial Analysis: the geoprocessing page carries its own "Geoprocessing
+    // Workflow" heading, which the toolbar tab already says, so hide it (the
+    // page is served by this app, so the frame's document is reachable).
+    // Research runs keep it: there the heading is the research question.
+    if (spatial) _hideGeoprocessingPageHeading(overlay.querySelector('#rp-fullview-iframe'));
+    if (SHOW_FULLVIEW_COPY_LINK) {
+        overlay.querySelector('.fv-close-btn').before(_makeCopyGeoLinkButton('fv-link-btn'));
+    }
     document.body.appendChild(overlay);
     _attachFullViewClose(overlay, escHandler);
 
@@ -19220,7 +19403,7 @@ function displayResearchPlanViz(task_id = 'default') {
         <div id="rp-tabs-${task_id}" style="display: flex; gap: 0; margin-bottom: 0; align-items: flex-end;">
             <button class="rp-tab active" data-view="plan" style="padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #667eea; color: white; cursor: pointer; font-weight: 600; font-size: 0.9em;">Plan View</button>
             <button class="rp-tab" data-view="flowchart" style="padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f0f0f0; color: #333; cursor: pointer; font-weight: 600; font-size: 0.9em;">Flowchart</button>
-            <button class="rp-tab" data-view="geoprocessing" style="padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f0f0f0; color: #333; cursor: pointer; font-weight: 600; font-size: 0.9em;">AGM Geoprocessing Workflow</button>
+            <button class="rp-tab" data-view="geoprocessing" style="padding: 8px 20px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f0f0f0; color: #333; cursor: pointer; font-weight: 600; font-size: 0.9em;">Geoprocessing Workflow</button>
             <button class="rp-fullview-btn" data-taskid="${task_id}" style="margin-left: auto; padding: 6px 14px; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f8f9fa; color: #555; cursor: pointer; font-size: 0.85em; display: flex; align-items: center; gap: 5px; transition: background 0.15s;" title="Open in full view">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
                 Full View
@@ -19705,7 +19888,7 @@ function displayResearchPlanViz(task_id = 'default') {
 function spatial_analysis_displayWorkflowViz(task_id = 'default') {
     addLog('[AGM] Displaying geoprocessing workflow visualization...', 'info');
 
-    document.body.classList.add('mode-spatial-analysis');
+    _setModeTheme('mode-spatial-analysis', true);
 
     // Generation is done and the flow now pauses for approval; stop the
     // still-spinning generation card so the user can tell it completed.
@@ -19792,6 +19975,7 @@ function spatial_analysis_displayWorkflowViz(task_id = 'default') {
     iframe.style.height = '100%';
     iframe.style.border = 'none';
     iframe.id = `sa-workflow-iframe-${task_id}`;
+    _hideGeoprocessingPageHeading(iframe);
     iframeContainer.appendChild(iframe);
     bubble.appendChild(iframeContainer);
 
@@ -19828,7 +20012,7 @@ function spatial_analysis_displayWorkflowViz(task_id = 'default') {
                 // Spatial Analysis card has no Flowchart tab, so hide it in
                 // the full-view overlay too. The Research Plan card's caller
                 // omits this option and keeps the Flowchart tab.
-                openResearchPlanFullView(iframe.src, task_id, { hideFlowchart: true });
+                openResearchPlanFullView(iframe.src, task_id, { hideFlowchart: true, spatial: true });
             } else {
                 window.open(iframe.src, '_blank');
             }
@@ -19983,7 +20167,7 @@ function spatial_analysis_displayWorkflowViz(task_id = 'default') {
  * message (for conversation history reload).
  */
 function spatial_analysis_rebuildWorkflowVizMessage(taskId, chatMessages) {
-    document.body.classList.add('mode-spatial-analysis');
+    _setModeTheme('mode-spatial-analysis', true);
     const agmMessage = document.createElement('div');
     agmMessage.className = 'chat-message agm spatial-workflow-message';
 
@@ -20069,6 +20253,7 @@ function spatial_analysis_rebuildWorkflowVizMessage(taskId, chatMessages) {
     iframe.src = `${API_BASE_URL}/api/research-plan-geoprocessing/${taskId}?v=${Date.now()}`;
     iframe.style.cssText = 'width: 100%; height: 100%; border: none;';
     iframe.id = `sa-workflow-iframe-${taskId}`;
+    _hideGeoprocessingPageHeading(iframe);
     iframeContainer.appendChild(iframe);
     bubble.appendChild(iframeContainer);
 
@@ -20088,7 +20273,7 @@ function spatial_analysis_rebuildWorkflowVizMessage(taskId, chatMessages) {
     fullViewBtn.onmouseleave = () => { fullViewBtn.style.background = '#f8f9fa'; };
     fullViewBtn.onclick = () => {
         if (typeof openResearchPlanFullView === 'function') {
-            openResearchPlanFullView(iframe.src, taskId, { hideFlowchart: true });
+            openResearchPlanFullView(iframe.src, taskId, { hideFlowchart: true, spatial: true });
         } else {
             window.open(iframe.src, '_blank');
         }
@@ -21556,8 +21741,24 @@ function _dsUpdateDockTitle() {
 // Read a local handbook/script file in-browser and prefill the form. No upload.
 function importDataSourceFromFile(evt) {
     const file = evt.target.files && evt.target.files[0];
+    evt.target.value = '';   // picking the same file again still fires 'change'
+    if (file) _dsImportFile(file);
+}
+
+const _DS_IMPORT_EXTS = ['.toml', '.json', '.py', '.txt', '.md'];
+
+// Read an imported file into the form. Used by the Import button in the form
+// header, the chooser's drop area (click or drag), so it opens a blank form
+// first when the form isn't showing yet.
+function _dsImportFile(file) {
+    const lower = (file.name || '').toLowerCase();
+    if (!_DS_IMPORT_EXTS.some(ext => lower.endsWith(ext))) {
+        _dsDropzoneMessage(`“${file.name}” can't be imported. Use a .toml or .json handbook, or a .py, .txt or .md file.`, true);
+        return;
+    }
+    const card = document.getElementById('ds-form-card');
+    if (!card || card.style.display === 'none') _dsStartBlankForm();
     const status = document.getElementById('ds-import-status');
-    if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
         const text = String(reader.result || '');
@@ -21583,9 +21784,74 @@ function importDataSourceFromFile(evt) {
         } catch (e) {
             if (status) { status.textContent = `Could not parse ${file.name}: ${e.message}`; status.style.color = '#a31b1b'; }
         }
-        evt.target.value = '';
     };
     reader.readAsText(file);
+}
+
+// A short message under the chooser's drop area (e.g. an unsupported file).
+function _dsDropzoneMessage(text, isError) {
+    const hint = document.querySelector('#ds-dropzone .ds-dropzone-hint');
+    if (!hint) return;
+    if (!hint.dataset.defaultText) hint.dataset.defaultText = hint.textContent;
+    hint.textContent = text || hint.dataset.defaultText;
+    hint.classList.toggle('error', !!isError);
+}
+
+// Drag-and-drop on the chooser's drop area. Wired once.
+function _dsWireDropzone() {
+    const zone = document.getElementById('ds-dropzone');
+    if (!zone || zone.dataset.wired) return;
+    zone.dataset.wired = '1';
+    const over = (e) => { e.preventDefault(); e.stopPropagation(); zone.classList.add('dragover'); };
+    const leave = (e) => { e.preventDefault(); e.stopPropagation(); zone.classList.remove('dragover'); };
+    zone.addEventListener('dragenter', over);
+    zone.addEventListener('dragover', (e) => { over(e); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+    zone.addEventListener('dragleave', leave);
+    zone.addEventListener('drop', (e) => {
+        leave(e);
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) _dsImportFile(file);
+    });
+}
+
+// Show/hide the "Add a data source" chooser (import / create / AI). Showing it
+// hides the form and the "Add data source" buttons.
+function _dsShowAddChooser(show) {
+    const chooser = document.getElementById('ds-add-chooser');
+    if (!chooser) return;
+    chooser.style.display = show ? 'block' : 'none';
+    ['ds-add-toggle', 'ds-add-toggle-left'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.style.display = show ? 'none' : '';
+    });
+    if (show) {
+        const card = document.getElementById('ds-form-card');
+        if (card) card.style.display = 'none';
+        _dsDropzoneMessage('');
+        _dsWireDropzone();
+        chooser.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+// Open a blank form for a new source (hides the chooser).
+function _dsStartBlankForm() {
+    _dsOpenLeftForm();
+    _dsSetEditMode(null);
+    _dsResetForm();
+    const status = document.getElementById('ds-import-status');
+    if (status) status.textContent = '';   // no "Imported x" left from an earlier import
+    toggleDsForm(true);
+}
+
+// Chooser: "Create a handbook" — fill in the form by hand.
+function dsCreateHandbook() {
+    _dsStartBlankForm();
+}
+
+// Chooser: "Generate with AI" — the form with the AI panel open.
+function dsStartAiDraft() {
+    _dsStartBlankForm();
+    toggleDsAiGen(true);
 }
 
 // Conversation history for the AI panel: [{role:'user'|'assistant', content}].
@@ -21950,7 +22216,8 @@ function _dsResetForm() {
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const code = document.getElementById('ds-code-input'); if (code) code.value = DS_DEFAULT_CODE_EXAMPLE;
     const nk = document.getElementById('ds-needkey-toggle'); if (nk) nk.checked = false;
-    const sh = document.getElementById('ds-share-toggle'); if (sh) sh.checked = true;   // on by default
+    // Web: on by default (admins review shared sources). Desktop: opt in to a GitHub PR.
+    const sh = document.getElementById('ds-share-toggle'); if (sh) sh.checked = !CATALOG_GITHUB_SUBMIT;
     const aiStatus = document.getElementById('ds-ai-status'); if (aiStatus) aiStatus.textContent = '';
     _dsHiddenFields = { caveats: '', key_signup_url: '' };
     _dsUpdateSignupLink();
@@ -21995,6 +22262,8 @@ function _dsRelocateFormToLeft() {
     const leftList = document.getElementById('ds-mine-list-left');
     if (!form || !leftList || !leftList.parentNode) return;
     leftList.parentNode.insertBefore(form, leftList);  // form sits above the list
+    const chooser = document.getElementById('ds-add-chooser');
+    if (chooser) leftList.parentNode.insertBefore(chooser, form);  // chooser in the same spot
     _dsWireFormInputs();
     _dsFormRelocated = true;
 }
@@ -22012,11 +22281,12 @@ function _dsOpenLeftForm() {
     }
 }
 
+// "Add data source": show the chooser (import a handbook, create one by hand,
+// or generate it with AI). The form opens only from one of those choices.
 function openCreateForm() {
     _dsOpenLeftForm();
-    _dsSetEditMode(null);
-    _dsResetForm();
-    toggleDsForm(true);
+    toggleDsForm(false);
+    _dsShowAddChooser(true);
 }
 
 // Open the form pre-filled to edit an existing source.
@@ -22056,6 +22326,20 @@ async function submitDataSource() {
         if (status) { status.textContent = 'Source name is required.'; status.style.color = '#a31b1b'; }
         return false;
     }
+    // Brief Description (red * on the form): the assistant reads it to decide
+    // when to use the source, and the shared catalog requires it. Checked when
+    // the user fills in the form; the Handbook Generator saves through the
+    // hidden form, where the field can't be typed into, so it isn't blocked here.
+    const formCard = document.getElementById('ds-form-card');
+    const formShown = !!formCard && formCard.style.display !== 'none' && formCard.offsetParent !== null;
+    const desc = (document.getElementById('ds-desc-input').value || '').trim();
+    if (formShown && !desc) {
+        window._dsLastSaveError = 'Brief description is required.';
+        if (status) { status.textContent = 'Brief description is required.'; status.style.color = '#a31b1b'; }
+        const descEl = document.getElementById('ds-desc-input');
+        if (descEl) descEl.focus();
+        return false;
+    }
     const editing = !!_dsEditSlug;
     const needKey = !!(document.getElementById('ds-needkey-toggle') || {}).checked;
     const share = !!(document.getElementById('ds-share-toggle') || {}).checked;
@@ -22069,7 +22353,10 @@ async function submitDataSource() {
     fd.append('key_name', needKey ? (document.getElementById('ds-keyname-input').value || '') : '');
     fd.append('caveats', _dsHiddenFields.caveats);
     fd.append('key_signup_url', needKey ? _dsHiddenFields.key_signup_url : '');
-    fd.append('share', share ? 'true' : 'false');
+    // Web: shared sources go to the admins' review queue. Desktop: never use
+    // that queue (it lives on this PC only and no one reviews it); sharing goes
+    // to GitHub as a pull request after saving.
+    fd.append('share', (share && !CATALOG_GITHUB_SUBMIT) ? 'true' : 'false');
     if (editing) fd.append('original_slug', _dsEditSlug);
 
     if (status) { status.textContent = 'Saving…'; status.style.color = '#666'; }
@@ -22089,8 +22376,11 @@ async function submitDataSource() {
         _dsShowToast(editing
             ? `“${name}” updated.`
             : (share
-                ? `“${name}” added — submitted to admins for review to the shared catalog.`
+                ? (CATALOG_GITHUB_SUBMIT
+                    ? `“${name}” saved — now proposing it to the shared catalog…`
+                    : `“${name}” added — submitted to admins for review to the shared catalog.`)
                 : `“${name}” added — kept private to you.`));
+        if (CATALOG_GITHUB_SUBMIT && share && data.slug) catalogSubmit(data.slug, name);
         return true;
     } catch (e) {
         window._dsLastSaveError = e.message;
@@ -22112,14 +22402,60 @@ function _dsToggleKeyField() {
     if (group) group.style.display = on ? '' : 'none';
 }
 
-async function loadUserDataSources() {
+// ── Data-source list cache ──────────────────────────────────────────
+// The lists used to be fetched and rebuilt from scratch every time the app
+// opened, the Data Sources tab was shown, or a source was saved — and at
+// startup the fetch waits for the analysis engine, so they sat empty for
+// several seconds. Now the last lists are kept in localStorage and drawn at
+// once; the server is checked in the background and a list is redrawn only
+// when what it would show has changed. Not tied to the API key: on the
+// desktop the sources belong to this computer, like conversations (the
+// server keeps them in one local folder whatever key is set).
+const _dsShownSig = { mine: null, shared: null };
+
+function _dsCacheGet(kind) {
     try {
-        const resp = await fetch(`${API_BASE_URL}/api/data-sources`);
+        const v = localStorage.getItem(`agm_ds_cache_${kind}`);
+        return v ? JSON.parse(v) : null;
+    } catch (e) { return null; }
+}
+
+function _dsCacheSet(kind, sources) {
+    try {
+        localStorage.setItem(`agm_ds_cache_${kind}`, JSON.stringify(sources));
+        // Drop the per-key copies an earlier version kept.
+        Object.keys(localStorage)
+            .filter(k => k.startsWith(`agm_ds_cache_${kind}_`))
+            .forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* storage full or blocked: just don't cache */ }
+}
+
+async function loadUserDataSources() {
+    // The cards' "Submit / In review" links depend on the catalog status, so
+    // it is part of what decides whether the list needs redrawing.
+    const sigOf = (sources) => JSON.stringify([sources,
+        (_dsCatalogStatus && _dsCatalogStatus.submissions) || null]);
+    if (_dsShownSig.mine === null) {
+        const cached = _dsCacheGet('mine');
+        if (cached) { renderDataSourceSidebar(cached); _dsShownSig.mine = sigOf(cached); }
+    }
+    try {
+        // Status (local, for the "In review" links) and the list, together.
+        const [, resp] = await Promise.all([
+            _dsLoadCatalogStatus(),
+            fetch(`${API_BASE_URL}/api/data-sources`),
+        ]);
         if (!resp.ok) return;
         const data = await _dsReadJson(resp);
-        renderDataSourceSidebar((data && data.sources) || []);
+        const sources = (data && data.sources) || [];
+        const sig = sigOf(sources);
+        if (sig !== _dsShownSig.mine) {
+            renderDataSourceSidebar(sources);
+            _dsShownSig.mine = sig;
+        }
+        _dsCacheSet('mine', sources);
     } catch (e) {
-        // Likely no API key yet — leave the list empty.
+        // Likely no API key yet — leave the list as it is.
     }
 }
 
@@ -22212,18 +22548,31 @@ function _dsBuildSourceCard(src, deletable) {
         }
         footer.appendChild(badge);
 
-        // A Share button — for private sources, and rejected ones (to resubmit).
-        if (src.status === 'private' || src.status === 'rejected') {
+        // Desktop: propose a private source to the shared catalog as a GitHub
+        // pull request. Once submitted, link to the PR instead.
+        if (CATALOG_GITHUB_SUBMIT && deletable && (src.status === 'private' || src.status === 'rejected' || src.status === 'pending')) {
+            const sub = ((_dsCatalogStatus || {}).submissions || {})[src.slug];
+            if (sub && sub.pr_url) {
+                const link = document.createElement('a');
+                link.className = 'ds-share-btn';
+                link.href = sub.pr_url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.title = 'Submitted to the shared catalog. Open the pull request on GitHub (it appears under Shared Sources once GIBD merges it).';
+                link.innerHTML = '<span>In review ↗</span>';
+                link.onclick = (e) => e.stopPropagation();
+                footer.appendChild(link);
+            }
             const shareBtn = document.createElement('button');
             shareBtn.className = 'ds-share-btn';
-            shareBtn.title = src.status === 'rejected'
-                ? 'Resubmit this source to admins for review'
-                : 'Submit this source to admins for review';
+            shareBtn.title = sub
+                ? 'Submit your latest edits as a new pull request'
+                : 'Propose this source for the shared catalog (opens a GitHub pull request for GIBD to review)';
             shareBtn.innerHTML =
                 '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">' +
                 '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>' +
-                '<span>' + (src.status === 'rejected' ? 'Resubmit' : 'Share') + '</span>';
-            shareBtn.onclick = (e) => { e.stopPropagation(); shareUserDataSource(src.slug); };
+                '<span>' + (sub ? 'Resubmit' : 'Submit') + '</span>';
+            shareBtn.onclick = (e) => { e.stopPropagation(); catalogSubmit(src.slug, src.data_source_name || src.slug); };
             footer.appendChild(shareBtn);
         }
 
@@ -22275,17 +22624,221 @@ function _dsToToml(src) {
 }
 
 // Download a data source as a .toml file (re-importable via "Import from file").
-function downloadDataSource(src) {
+async function downloadDataSource(src) {
     if (!src) return;
-    const blob = new Blob([_dsToToml(src)], { type: 'application/toml' });
+    const name = (src.slug || 'data_source') + '.toml';
+    const text = _dsToToml(src);
+    // Desktop app: save through the app's own Save dialog (desktop/launcher.py
+    // DesktopApi.save_text). The browser's Save As can't keep the .toml
+    // extension — Windows doesn't know the type — so a renamed file was saved
+    // without it.
+    const api = window.pywebview && window.pywebview.api;
+    if (api && typeof api.save_text === 'function') {
+        try {
+            const r = await api.save_text(name, text, 'toml', 'TOML handbook');
+            if (r && r.saved) _dsShowToast(`Saved ${r.saved.split(/[\\/]/).pop()}`);
+            else if (r && r.error) addLog(`[Error] ${r.error}`, 'error');
+            return;   // saved, cancelled, or reported
+        } catch (e) {
+            addLog(`[Data Sources] Desktop save failed, using the browser download: ${e.message || e}`, 'warning');
+        }
+    }
+    const blob = new Blob([text], { type: 'application/toml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = (src.slug || 'data_source') + '.toml';
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+}
+
+// ── Submit to GIBD: propose a source to the GitHub catalog as a pull request ──
+// The server side is WebUI/catalog_github_api.py. Sign-in uses GitHub's device
+// flow (a one-time code entered at github.com/login/device), so no password or
+// token is ever typed into this app. Merged PRs reach every user at their next
+// launch via agents/data_agent/catalog_sync.py.
+let _dsCatalogStatus = null;
+
+async function _dsLoadCatalogStatus() {
+    if (!CATALOG_GITHUB_SUBMIT) return (_dsCatalogStatus = null);
+    try {
+        const resp = await fetch(`${API_BASE_URL}/api/catalog/status`);
+        _dsCatalogStatus = resp.ok ? await resp.json() : null;
+    } catch (e) {
+        _dsCatalogStatus = null;
+    }
+    return _dsCatalogStatus;
+}
+
+// A small self-contained dialog (inline styles; no new CSS needed).
+function _catalogDialog() {
+    let wrap = document.getElementById('catalog-submit-dialog');
+    if (wrap) return wrap;
+    wrap = document.createElement('div');
+    wrap.id = 'catalog-submit-dialog';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;' +
+        'align-items:center;justify-content:center;z-index:10000;padding:16px;';
+    wrap.innerHTML =
+        '<div style="background:#fff;color:#1f2937;border-radius:12px;max-width:460px;width:100%;' +
+        'padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.25);font-size:14px;line-height:1.5">' +
+        '<h3 id="catalog-dlg-title" style="margin:0 0 10px;font-size:17px"></h3>' +
+        '<div id="catalog-dlg-body"></div>' +
+        '<div id="catalog-dlg-actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap"></div>' +
+        '</div>';
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) _catalogDialogClose(); });
+    document.body.appendChild(wrap);
+    return wrap;
+}
+
+let _catalogPollTimer = null;
+function _catalogDialogClose() {
+    if (_catalogPollTimer) { clearTimeout(_catalogPollTimer); _catalogPollTimer = null; }
+    const d = document.getElementById('catalog-submit-dialog');
+    if (d) d.remove();
+}
+
+function _catalogButton(label, onClick, primary) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = 'border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;border:1px solid ' +
+        (primary ? '#2c5f7c;background:#2c5f7c;color:#fff' : '#cbd5e1;background:#fff;color:#1f2937');
+    b.onclick = onClick;
+    return b;
+}
+
+function _catalogShow(title, bodyNodes, buttons) {
+    const d = _catalogDialog();
+    d.querySelector('#catalog-dlg-title').textContent = title;
+    const body = d.querySelector('#catalog-dlg-body');
+    body.innerHTML = '';
+    (bodyNodes || []).forEach(n => body.appendChild(typeof n === 'string' ? _catalogPara(n) : n));
+    const actions = d.querySelector('#catalog-dlg-actions');
+    actions.innerHTML = '';
+    (buttons || []).forEach(b => actions.appendChild(b));
+}
+
+function _catalogPara(text, style) {
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 10px;' + (style || '');
+    p.textContent = text;
+    return p;
+}
+
+// Entry point: Submit button on a source card, or the form's "Submit to the
+// shared catalog" toggle after saving.
+async function catalogSubmit(slug, name) {
+    const status = await _dsLoadCatalogStatus();
+    if (!status || !status.configured) {
+        _catalogShow('Shared catalog not set up yet', [
+            'Submitting sources to the shared catalog is not switched on in this version of the app yet. ' +
+            'Your source is saved privately and you can submit it later.'],
+            [_catalogButton('OK', _catalogDialogClose, true)]);
+        return;
+    }
+    if (!status.signed_in) {
+        _catalogSignIn(() => _catalogDoSubmit(slug, name));
+        return;
+    }
+    _catalogDoSubmit(slug, name);
+}
+
+function _catalogSignIn(onDone) {
+    _catalogShow('Sign in to GitHub', [
+        'Sources are proposed to the shared catalog as GitHub pull requests, so GIBD can review them ' +
+        'before everyone gets them. You need a free GitHub account.',
+        'You will get a one-time code to enter on github.com. Your GitHub password is never typed into this app.'],
+        [_catalogButton('Cancel', _catalogDialogClose),
+         _catalogButton('Get a sign-in code', () => _catalogStartSignIn(onDone), true)]);
+}
+
+async function _catalogStartSignIn(onDone) {
+    _catalogShow('Sign in to GitHub', ['Asking GitHub for a code…'], []);
+    let data;
+    try {
+        const resp = await fetch(`${API_BASE_URL}/api/catalog/github/start`, { method: 'POST' });
+        data = await resp.json();
+        if (!resp.ok || !data.success) throw new Error(data.error || `HTTP ${resp.status}`);
+    } catch (e) {
+        _catalogShow('Could not start sign-in', [e.message], [_catalogButton('Close', _catalogDialogClose, true)]);
+        return;
+    }
+    const code = document.createElement('div');
+    code.textContent = data.user_code;
+    code.style.cssText = 'font:600 26px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;text-align:center;' +
+        'padding:12px;border:1px dashed #94a3b8;border-radius:8px;margin:6px 0 12px;user-select:all';
+    const waiting = _catalogPara('Waiting for you to approve on GitHub…', 'color:#64748b');
+    _catalogShow('Enter this code on GitHub', [
+        `1. Click "Copy code and open GitHub". 2. Paste the code at ${data.verification_uri}. 3. Approve "GIS Co-Scientist".`,
+        code, waiting],
+        [_catalogButton('Cancel', _catalogDialogClose),
+         _catalogButton('Copy code and open GitHub', () => {
+             try { navigator.clipboard.writeText(data.user_code); } catch (e) { /* the code is selectable */ }
+             window.open(data.verification_uri, '_blank', 'noopener');
+         }, true)]);
+    const poll = async (interval) => {
+        _catalogPollTimer = setTimeout(async () => {
+            if (!document.getElementById('catalog-submit-dialog')) return;   // cancelled
+            try {
+                const resp = await fetch(`${API_BASE_URL}/api/catalog/github/poll`, { method: 'POST' });
+                const r = await resp.json();
+                if (r.state === 'pending') return poll(r.interval || interval);
+                if (r.state === 'done') { _dsShowToast(`Signed in to GitHub as ${r.login}.`); return onDone(); }
+                _catalogShow('Sign-in did not finish', [r.error || 'Please try again.'],
+                    [_catalogButton('Close', _catalogDialogClose), _catalogButton('Try again', () => _catalogStartSignIn(onDone), true)]);
+            } catch (e) {
+                poll(interval);
+            }
+        }, Math.max(5, interval) * 1000);
+    };
+    poll(data.interval || 5);
+}
+
+async function _catalogDoSubmit(slug, name) {
+    const st = _dsCatalogStatus || {};
+    _catalogShow(`Submitting “${name}”`, [
+        `Opening a pull request on GitHub${st.login ? ' as ' + st.login : ''}…`,
+        _catalogPara('This takes a few seconds (the first time, GitHub also makes your own copy of the catalog).', 'color:#64748b')], []);
+    let data, resp;
+    try {
+        resp = await fetch(`${API_BASE_URL}/api/catalog/submit`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }) });
+        data = await resp.json();
+    } catch (e) {
+        data = { success: false, error: `Could not reach the app server: ${e.message}` };
+    }
+    if (data.success) {
+        const link = document.createElement('a');
+        link.href = data.pr_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = `Pull request #${data.number} ↗`;
+        const nodes = [
+            `“${name}” was proposed to the shared catalog. GIBD will review it on GitHub; once it is merged, ` +
+            'everyone gets it under Shared Sources the next time they open the app.',
+            link];
+        if ((data.warnings || []).length) {
+            nodes.push(_catalogPara('Flagged for the reviewer: ' + data.warnings.join('; '), 'margin-top:10px;color:#92400e'));
+        }
+        _catalogShow('Submitted for review', nodes, [_catalogButton('Done', _catalogDialogClose, true)]);
+        loadUserDataSources();
+        return;
+    }
+    if (data.need_sign_in) {
+        _catalogSignIn(() => _catalogDoSubmit(slug, name));
+        return;
+    }
+    const signOut = _catalogButton('Sign out of GitHub', async () => {
+        await fetch(`${API_BASE_URL}/api/catalog/github/signout`, { method: 'POST' });
+        _catalogDialogClose();
+        _dsShowToast('Signed out of GitHub.');
+    });
+    _catalogShow('Could not submit', [data.error || 'Unknown error.'],
+        [signOut, _catalogButton('Close', _catalogDialogClose, true)]);
 }
 
 // Submit an existing private source to the review queue (Private → Pending).
@@ -22551,6 +23104,9 @@ function toggleDsForm(show) {
     if (!card) return;
     const open = (typeof show === 'boolean') ? show : (card.style.display === 'none');
     card.style.display = open ? 'block' : 'none';
+    // The "Add a data source" chooser never shows alongside the form.
+    const chooser = document.getElementById('ds-add-chooser');
+    if (chooser) chooser.style.display = 'none';
     if (addBtn) addBtn.style.display = open ? 'none' : '';
     if (addBtnLeft) addBtnLeft.style.display = open ? 'none' : '';
     if (open) {
@@ -22607,6 +23163,33 @@ function toggleDataLayersSection() {
     try { localStorage.setItem('agm_dl_collapsed', collapsed ? '1' : '0'); } catch (e) { /* ignore */ }
 }
 
+// Collapse/expand the Map Viewer or Results & Artifacts panel from its title,
+// like Data Layers. A collapsed panel keeps only its title bar and the other
+// one takes the space (styles: .panel-collapsed / .map-collapsed /
+// .results-collapsed). The choice is remembered.
+const _RIGHT_PANEL_SECTIONS = { map: 'map-section-embedded', results: 'results-section-main' };
+
+function toggleRightPanelSection(which, collapse) {
+    const section = document.getElementById(_RIGHT_PANEL_SECTIONS[which]);
+    const container = document.getElementById('right-section-container');
+    if (!section) return;
+    const collapsed = (typeof collapse === 'boolean')
+        ? collapse : !section.classList.contains('panel-collapsed');
+    section.classList.toggle('panel-collapsed', collapsed);
+    if (container) container.classList.toggle(`${which}-collapsed`, collapsed);
+    const title = section.querySelector('.panel-toggle');
+    if (title) title.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    try { localStorage.setItem(`agm_${which}_collapsed`, collapsed ? '1' : '0'); } catch (e) { /* ignore */ }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    Object.keys(_RIGHT_PANEL_SECTIONS).forEach(which => {
+        try {
+            if (localStorage.getItem(`agm_${which}_collapsed`) === '1') toggleRightPanelSection(which, true);
+        } catch (e) { /* ignore */ }
+    });
+});
+
 // ── Left panel tabs (Conversations / Data Sources) ──────────────────
 function switchLeftTab(name) {
     const map = { conversations: 'left-tab-conversations', datasources: 'left-tab-datasources' };
@@ -22639,13 +23222,34 @@ function loadDataSourcesLeftPanel() {
 async function loadSharedSourcesLeft() {
     const list = document.getElementById('ds-shared-list-left');
     if (!list) return;
-    list.innerHTML = '<p class="ds-loading">Loading…</p>';
+    // Draw the last list at once (see the data-source list cache above); show
+    // "Loading…" only the very first time, when there is nothing to show yet.
+    if (_dsShownSig.shared === null) {
+        const cached = _dsCacheGet('shared');
+        if (cached) {
+            renderSourceOverview(list, cached, 'No shared sources found.');
+            _dsShownSig.shared = JSON.stringify(cached);
+        } else {
+            list.innerHTML = '<p class="ds-loading">Loading…</p>';
+        }
+    }
     try {
         const resp = await fetch(`${API_BASE_URL}/api/data-sources/catalog`);
-        const data = resp.ok ? await _dsReadJson(resp) : {};
-        renderSourceOverview(list, (data && data.sources) || [], 'No shared sources found.');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await _dsReadJson(resp);
+        const sources = (data && data.sources) || [];
+        const sig = JSON.stringify(sources);
+        if (sig !== _dsShownSig.shared) {
+            renderSourceOverview(list, sources, 'No shared sources found.');
+            _dsShownSig.shared = sig;
+        }
+        _dsCacheSet('shared', sources);
     } catch (e) {
-        renderSourceOverview(list, [], 'No shared sources found.');
+        // Keep whatever is shown; only an empty first load gets the message.
+        if (_dsShownSig.shared === null) {
+            renderSourceOverview(list, [], 'No shared sources found.');
+            _dsShownSig.shared = JSON.stringify([]);
+        }
     }
 }
 

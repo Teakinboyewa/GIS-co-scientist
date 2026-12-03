@@ -57,6 +57,8 @@ from WebUI.conversation_db import (
     link_task_id,
     fork_conversation,
     add_collaborator,
+    is_collaborator,
+    caller_owns,
     remove_collaborator,
     hash_api_key,
     add_conversation_file,
@@ -6386,9 +6388,11 @@ def verify_data_source_endpoint():
 
 @app.route('/api/data-sources/catalog', methods=['GET'])
 def data_sources_catalog_endpoint():
-    """List the curated global Handbook catalog (available to everyone)."""
-    if not g.api_key:
-        return jsonify({'success': False, 'error': 'No API key provided'}), 401
+    """List the curated global Handbook catalog (available to everyone).
+
+    No API key needed: the catalog is public (it is bundled with the app and
+    synced from the public GitHub repo), and this only lists it — credential
+    *names* a source needs, never values. Deleting from it stays admin-only."""
     from agents.data_agent import user_data_sources as uds
     return jsonify({'success': True, 'sources': uds.list_global_sources()})
 
@@ -7666,6 +7670,8 @@ def list_conversations_endpoint():
     return jsonify({'success': True, 'conversations': convos})
 
 
+
+
 @app.route('/api/conversations', methods=['POST'])
 def create_conversation_endpoint():
     """Create a new conversation for the current user."""
@@ -7729,7 +7735,7 @@ def remove_conversation_file_endpoint(conversation_id, filename):
     if not convo:
         return jsonify({'error': 'Conversation not found'}), 404
     caller_user_id = hash_api_key(g.api_key)
-    if not caller_user_id or convo.get('user_id') != caller_user_id:
+    if not caller_owns(convo, caller_user_id):
         return jsonify({'error': 'Not authorized to modify this conversation'}), 403
     found = mark_conversation_file_removed(conversation_id, filename)
     if not found:
@@ -7750,7 +7756,7 @@ def restore_conversation_file_endpoint(conversation_id, filename):
     if not convo:
         return jsonify({'error': 'Conversation not found'}), 404
     caller_user_id = hash_api_key(g.api_key)
-    if not caller_user_id or convo.get('user_id') != caller_user_id:
+    if not caller_owns(convo, caller_user_id):
         return jsonify({'error': 'Not authorized to modify this conversation'}), 403
     restored = restore_conversation_file(conversation_id, filename)
     if not restored:
@@ -7765,10 +7771,12 @@ def restore_conversation_file_endpoint(conversation_id, filename):
 def delete_conversation_endpoint(conversation_id):
     """Remove a conversation from the caller's history.
 
-    Owners delete the conversation and all its messages for everyone.
-    Collaborators (non-owners who opened a shared link) only have their
-    own collaborator row removed, so the conversation disappears from
-    their sidebar without affecting the owner or other collaborators.
+    Owners delete the conversation for everyone, permanently: its messages,
+    uploads and outputs are removed so deleted conversations don't fill the
+    disk (see conversation_cleanup.py). Collaborators (non-owners who opened
+    a shared link) only have their own collaborator row removed, so the
+    conversation disappears from their sidebar without affecting the owner
+    or other collaborators.
     """
     convo = get_conversation(conversation_id)
     if not convo:
@@ -7776,9 +7784,25 @@ def delete_conversation_endpoint(conversation_id):
     caller_user_id = hash_api_key(g.api_key)
     if not caller_user_id:
         return jsonify({'error': 'API key required'}), 401
-    if convo.get('user_id') == caller_user_id:
-        delete_conversation(conversation_id)
-        return jsonify({'success': True, 'deleted': True, 'message': 'Conversation deleted'})
+    if caller_owns(convo, caller_user_id):
+        from WebUI.conversation_cleanup import purge_conversation, vacuum_in_background
+        try:
+            freed = purge_conversation(conversation_id) or 0
+        except Exception as e:
+            # Still hide it, so the user's delete takes effect; the startup
+            # cleanup retries removing its files.
+            print(f"[delete] purge failed for {conversation_id}: {e}")
+            delete_conversation(conversation_id)
+            freed = 0
+        try:
+            from WebUI.agm_workflow import workflow_states
+            for tid in {conversation_id, convo.get('task_id')}:
+                workflow_states.pop(tid, None)
+        except Exception:
+            pass
+        vacuum_in_background()
+        return jsonify({'success': True, 'deleted': True, 'freed_bytes': freed,
+                        'message': 'Conversation deleted'})
     # Non-owner: just leave the shared conversation.
     remove_collaborator(conversation_id, caller_user_id)
     return jsonify({'success': True, 'left': True, 'message': 'Removed from your conversations'})
@@ -7791,7 +7815,7 @@ def update_conversation_endpoint(conversation_id):
     if not convo:
         return jsonify({'error': 'Conversation not found'}), 404
     caller_user_id = hash_api_key(g.api_key)
-    if not caller_user_id or convo.get('user_id') != caller_user_id:
+    if not caller_owns(convo, caller_user_id):
         return jsonify({'error': 'Not authorized to modify this conversation'}), 403
     data = request.get_json() or {}
     if 'title' in data:
@@ -7822,7 +7846,7 @@ def collaborate_on_conversation(conversation_id):
         return jsonify({'error': 'API key required'}), 401
 
     # No-op if the caller already owns it.
-    if convo.get('user_id') == caller_user_id:
+    if caller_owns(convo, caller_user_id):
         return jsonify({'success': True, 'already_owner': True}), 200
 
     add_collaborator(conversation_id, caller_user_id)
@@ -7886,6 +7910,130 @@ def fork_conversation_endpoint(conversation_id):
         'messages': msgs,
         'files': files,
     }), 201
+
+
+# ── Conversation export / import ──────
+# Export writes the conversation, its uploads and its outputs to one .zip;
+# Import recreates it, owned by the importing user. This moves a conversation
+# between the web app and the desktop app (whose server only listens on
+# 127.0.0.1, so Share links can't reach anyone else).
+#
+# Export is two steps: POST builds the zip on disk and returns a one-time
+# token, then the page navigates to GET .../<token> to download it. A plain
+# download navigation can't carry the X-API-Key header, and fetching the zip
+# into the page first would hold a multi-GB file in memory.
+
+import shutil
+import tempfile
+import uuid
+from datetime import datetime
+
+_conversation_exports = {}           # token -> {path, filename, created}
+_conversation_exports_lock = threading.Lock()
+_EXPORT_TTL_SECONDS = 3600
+
+
+def _drop_stale_exports():
+    cutoff = time.time() - _EXPORT_TTL_SECONDS
+    with _conversation_exports_lock:
+        stale = [t for t, e in _conversation_exports.items() if e['created'] < cutoff]
+        entries = [_conversation_exports.pop(t) for t in stale]
+    for e in entries:
+        shutil.rmtree(os.path.dirname(e['path']), ignore_errors=True)
+
+
+@app.route('/api/conversations/<conversation_id>/export', methods=['POST'])
+def export_conversation_endpoint(conversation_id):
+    """Build a conversation's .zip and return a token to download it.
+    Open to the owner and to collaborators."""
+    from WebUI.conversation_bundle import export_conversation, BundleError
+    from werkzeug.utils import secure_filename
+
+    convo = get_conversation(conversation_id)
+    if not convo or convo.get('deleted_at'):
+        return jsonify({'error': 'Conversation not found'}), 404
+    caller_user_id = hash_api_key(g.api_key)
+    if not caller_user_id:
+        return jsonify({'error': 'API key required to export a conversation'}), 401
+    if not (caller_owns(convo, caller_user_id)
+            or is_collaborator(conversation_id, caller_user_id)):
+        return jsonify({'error': 'Not authorized to export this conversation'}), 403
+
+    _drop_stale_exports()
+    work_dir = tempfile.mkdtemp(prefix='gcs_export_')
+    path = os.path.join(work_dir, 'conversation.zip')
+    try:
+        # The keys saved in Settings, so they can be removed from the file.
+        saved_keys = {'request': g.api_key,
+                      'saved': (request.get_json(silent=True) or {}).get('saved_keys')}
+        summary = export_conversation(conversation_id, path, saved_keys=saved_keys)
+    except BundleError as e:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        print(f"[export] failed for {conversation_id}: {e}")
+        return jsonify({'error': f'Export failed: {e}'}), 500
+
+    title = secure_filename(convo.get('title') or '')[:60].strip('_') or 'conversation'
+    filename = f"GIS-CoScientist_{title}_{datetime.now().strftime('%Y-%m-%d')}.zip"
+    token = uuid.uuid4().hex
+    with _conversation_exports_lock:
+        _conversation_exports[token] = {'path': path, 'filename': filename, 'created': time.time()}
+    return jsonify({
+        'success': True,
+        'download_url': f'/api/conversation-exports/{token}',
+        'filename': filename,
+        'summary': summary,
+    })
+
+
+@app.route('/api/conversation-exports/<token>', methods=['GET'])
+def download_conversation_export(token):
+    """Send a built export once, then delete it. The token is the credential."""
+    with _conversation_exports_lock:
+        entry = _conversation_exports.pop(token, None)
+    if not entry or not os.path.isfile(entry['path']):
+        return jsonify({'error': 'This export has expired. Export the conversation again.'}), 404
+    resp = send_file(entry['path'], as_attachment=True, download_name=entry['filename'],
+                     mimetype='application/zip', max_age=0)
+    work_dir = os.path.dirname(entry['path'])
+    resp.call_on_close(lambda: shutil.rmtree(work_dir, ignore_errors=True))
+    return resp
+
+
+@app.route('/api/conversations/import', methods=['POST'])
+def import_conversation_endpoint():
+    """Recreate a conversation from an exported .zip, owned by the caller."""
+    from WebUI.conversation_bundle import import_conversation, BundleError, BundleConflict
+
+    caller_user_id = hash_api_key(g.api_key)
+    if not caller_user_id:
+        return jsonify({'error': 'Add your API key in Settings before importing a conversation'}), 401
+    upload = request.files.get('bundle')
+    if not upload or not upload.filename:
+        return jsonify({'error': 'No file was sent'}), 400
+
+    work_dir = tempfile.mkdtemp(prefix='gcs_import_')
+    try:
+        path = os.path.join(work_dir, 'bundle.zip')
+        upload.save(path)
+        try:
+            convo = import_conversation(path, caller_user_id)
+        except BundleConflict as e:
+            return jsonify({
+                'error': str(e),
+                'conversation_id': e.conversation_id,
+                'deleted': e.deleted,
+            }), 409
+        except BundleError as e:
+            return jsonify({'error': str(e)}), 400
+        except Exception as e:
+            print(f"[import] failed: {e}")
+            return jsonify({'error': f'Import failed: {e}'}), 500
+        return jsonify({'success': True, 'conversation': convo}), 201
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 if __name__ == '__main__':

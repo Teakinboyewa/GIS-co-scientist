@@ -5779,7 +5779,7 @@ button:disabled {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 1.05em;
+    font-size: var(--chat-card-title-size);   /* was 1.05em (~16.8px); see the :root settings */
     font-weight: 500;
     line-height: 1.4;
     cursor: pointer;
@@ -5822,7 +5822,7 @@ button:disabled {
     margin-left: auto;
     padding: 1px 8px;
     border-radius: 10px;
-    font-size: 0.72em;
+    font-size: var(--chat-card-badge-size);   /* was 0.72em of the title */
     font-weight: 600;
     flex-shrink: 0;
 }
@@ -6854,7 +6854,7 @@ button:disabled {
 }
 
 .step-result-header .step-result-label {
-    font-size: 0.82em;
+    font-size: var(--chat-card-title-size);   /* was 0.82em; same as the card titles */
     font-weight: 600;
     /* color: #495057; */
      color: #e67e22;     /*   orange */
@@ -6863,9 +6863,9 @@ button:disabled {
 
 .step-result-status {
     display: inline-block;
-    padding: 2px 10px;
+    padding: 1px 8px;                         /* was 2px 10px; same as .wf-card-badge */
     border-radius: 10px;
-    font-size: 0.78em;
+    font-size: var(--chat-card-badge-size);   /* was 0.78em (~12px); same as the card badges */
     font-weight: 600;
 }
 
@@ -7673,7 +7673,7 @@ button:disabled {
     padding: 10px;
     border: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 16.5px;
+    font-size: 12px;          /* sits with the form's other text boxes (~11px sans); was 16.5px */
     line-height: 1.5;
     tab-size: 4;
     white-space: pre;         /* no wrap; horizontal scroll synced by JS */
@@ -10143,12 +10143,12 @@ body.mode-spatial-analysis .welcome-body { color: var(--sa-muted); }
 /* Match the geoprocessing workflow feedback panel — outlined green submit,
    outlined red cancel, instead of the solid fills used elsewhere. */
 .wf-feedback-actions button {
-    padding: 7px 16px;
+    padding: var(--chat-button-padding);      /* was 7px 16px */
     border: 1.5px solid #d0d0d0;
     border-radius: 4px;
     background: #fff;
     cursor: pointer;
-    font-size: 0.88em;
+    font-size: var(--chat-button-size);       /* was 0.88em */
     font-weight: 500;
     transition: all 0.15s;
 }
@@ -10176,12 +10176,12 @@ body.mode-spatial-analysis .welcome-body { color: var(--sa-muted); }
 }
 
 .step-code-actions button {
-    padding: 5px 14px;
+    padding: var(--chat-button-padding);      /* was 5px 14px */
     border: 1px solid #d0d0d0;
     border-radius: 4px;
     background: #fff;
     cursor: pointer;
-    font-size: 0.85em;
+    font-size: var(--chat-button-size);       /* was 0.85em (~13px); see the :root settings */
     transition: all 0.15s;
 }
 
@@ -10304,12 +10304,12 @@ body.mode-spatial-analysis .welcome-body { color: var(--sa-muted); }
 }
 
 .rerun-prompt-buttons button {
-    padding: 5px 14px;
+    padding: var(--chat-button-padding);      /* was 5px 14px */
     border: 1px solid #d0d0d0;
     border-radius: 4px;
     background: #fff;
     cursor: pointer;
-    font-size: 0.85em;
+    font-size: var(--chat-button-size);       /* was 0.85em */
     transition: all 0.15s;
 }
 
@@ -11166,75 +11166,6 @@ body.mode-spatial-analysis .wf-card-metric {
     border-color: #d7e2e1;
 }
 
-/* Persistent workspace identity separates analysis state from conversation. */
-.sa-workspace-chrome[hidden] {
-    display: none;
-}
-
-.sa-workspace-chrome {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-height: 56px;
-    padding: 9px 14px;
-    background: rgba(255, 255, 255, .96);
-    border-bottom: 1px solid var(--sa-border);
-}
-
-.sa-workspace-mark {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    color: #fff;
-    background: var(--sa-brand);
-    border-radius: 10px;
-    box-shadow: 0 5px 12px rgba(11, 116, 108, .17);
-}
-
-.sa-workspace-copy {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.sa-workspace-copy strong {
-    color: var(--sa-ink);
-    font-size: 13px;
-    font-weight: 750;
-}
-
-.sa-workspace-copy span {
-    margin-top: 2px;
-    overflow: hidden;
-    color: var(--sa-muted);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.sa-workspace-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    padding: 5px 8px;
-    color: var(--sa-brand-dark);
-    background: var(--sa-brand-soft);
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.sa-workspace-state > span {
-    width: 6px;
-    height: 6px;
-    background: var(--sa-brand);
-    border-radius: 50%;
-}
-
 /* Remaining spatial workspace surfaces: quieter navigation and result-first
    panels that match the review card rather than the old debug-dashboard UI. */
 body.mode-spatial-analysis .app-header {
@@ -11350,10 +11281,6 @@ body.mode-spatial-analysis .step-artifact-card:hover {
 }
 
 @media (max-width: 760px) {
-    .sa-workspace-state {
-        display: none;
-    }
-
     .wf-card-header > .wf-card-metrics {
         gap: 4px;
     }
@@ -13171,10 +13098,28 @@ body.mode-spatial-analysis .right-section-container .data-layers-panel {
 .map-section-embedded > .panel-header {
     min-height: 20px;
 }
-/* Slightly smaller Map Viewer / Results & Artifacts titles. */
+/* Right-panel titles: Data Layers, Map Viewer, Results & Artifacts.
+   EDIT THE SIZE HERE: --panel-title-size sets all three (was 0.72em = 11.5px).
+   --layer-name-size / --layer-icon-size: each layer row in Data Layers
+   (were 0.9em ≈ 14.4px and 16px; applied in script.js addLayerToUI).
+   --preview-*: the file preview in Results & Artifacts (file name, Add to
+   Map / Download buttons, and the "Geospatial File Detected" box). */
+:root {
+    --panel-title-size: 13px;
+    --layer-name-size: 12px;
+    --layer-icon-size: 14px;
+    --preview-title-size: 12.5px;   /* file name (was ~14.4px) */
+    --preview-button-size: 11px;    /* Add to Map / Download (was 12px) */
+    --preview-text-size: 11.5px;    /* text in the info box (was ~14.4px) */
+    --chat-card-title-size: 13px;   /* chat progress cards: "Operation 1/2: ..." (was ~16.8px) */
+    --chat-card-badge-size: 10.5px; /* every "Completed" / "Error" / "Skipped" badge in the chat */
+    --chat-button-size: 11.5px;     /* step buttons: Edit Code / Re-run / Provide Feedback /
+                                       Re-execute Step, and the feedback & re-run prompt rows (was ~13px) */
+    --chat-button-padding: 3px 10px;
+}
 .map-section-embedded > .panel-header h2,
 .results-section-main > .panel-header h2 {
-    font-size: 0.72em;          /* was 0.8em */
+    font-size: var(--panel-title-size);
 }
 body.mode-spatial-analysis .map-section-embedded > .panel-header h2,
 body.mode-spatial-analysis .results-section-main > .panel-header h2 {
@@ -13200,4 +13145,270 @@ body.mode-spatial-analysis .results-section-main > .panel-header h2 {
 .rq-breakdown-summary .rq-subsection-missing .rq-section-count {
     color: #a52f2f;
     background: #fde8e8;
+}
+
+/* ── Data Sources: "Add a data source" chooser ─────────────────────────
+   Opened by "+ Add data source". Import comes first (a drop area in the
+   middle), then the two ways to start the form: Create a handbook / Generate
+   with AI. Matches .ds-form-card, which replaces it once a choice is made. */
+.ds-add-chooser {
+    border: 1px solid #e3e8ec;
+    border-radius: 10px;
+    background: #fff;
+    padding: 0 16px 16px;
+    margin-top: 12px;
+    box-shadow: 0 2px 8px rgba(31, 45, 58, 0.06);
+    overflow: hidden;
+}
+.ds-add-chooser-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -16px 16px;
+    padding: 10px 12px 10px 16px;
+    background: #f3f6f8;
+    border-bottom: 1px solid #e3e8ec;
+    font-size: 0.95em;
+    font-weight: 700;
+    color: #1f2d3a;
+}
+.ds-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+    padding: 26px 16px;
+    border: 2px dashed #b8d2e6;
+    border-radius: 10px;
+    background: #f6fafd;
+    color: #2c5f7c;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+.ds-dropzone:hover,
+.ds-dropzone:focus-visible {
+    background: #eaf2f8;
+    border-color: #2c5f7c;
+    outline: none;
+}
+.ds-dropzone.dragover {
+    background: #e2eef7;
+    border-color: #2c5f7c;
+    border-style: solid;
+}
+.ds-dropzone-icon { margin-bottom: 4px; }
+.ds-dropzone-title { font-weight: 700; font-size: 0.98em; color: #1f2d3a; }
+.ds-dropzone-text { font-size: 0.86em; color: #4a5d6b; }
+.ds-dropzone-link { color: #2c5f7c; font-weight: 600; text-decoration: underline; }
+.ds-dropzone-hint { font-size: 0.76em; color: #7a8a95; margin-top: 2px; }
+.ds-dropzone-hint.error { color: #a31b1b; }
+.ds-add-chooser-or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 12px;
+    color: #98a4ac;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.ds-add-chooser-or::before,
+.ds-add-chooser-or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e3e8ec;
+}
+.ds-add-chooser-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.ds-add-chooser-actions > button {
+    flex: 1 1 140px;
+    justify-content: center;
+    padding: 9px 12px;
+    font-size: 0.86em;
+}
+
+/* ── Map Viewer / Results & Artifacts: collapse from the title ─────────
+   Same caret as Data Layers (toggleRightPanelSection in script.js). A
+   collapsed panel keeps only its title bar; the other panel fills the space
+   and the drag divider rests until both are open. !important overrides the
+   height the divider drag writes inline (and Spatial Analysis' flex-basis). */
+.panel-header h2.panel-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+.panel-header h2.panel-toggle .dl-caret {
+    width: 14px;
+    font-size: 18px;            /* the Data Layers caret is 25px; these titles are smaller */
+}
+.map-section-embedded.panel-collapsed .dl-caret,
+.results-section-main.panel-collapsed .dl-caret {
+    transform: rotate(-90deg);
+}
+.map-section-embedded.panel-collapsed,
+.results-section-main.panel-collapsed {
+    flex: 0 0 auto !important;
+    min-height: 0;
+}
+.map-section-embedded.panel-collapsed > .map-content-embedded,
+.results-section-main.panel-collapsed > .results-content-main {
+    display: none;
+}
+.map-section-embedded.panel-collapsed > .panel-header,
+.results-section-main.panel-collapsed > .panel-header {
+    border-bottom: none;
+}
+/* The open panel takes the room the collapsed one gave up. */
+.right-section-container.results-collapsed .map-section-embedded:not(.panel-collapsed),
+.right-section-container.map-collapsed .results-section-main:not(.panel-collapsed) {
+    flex: 1 1 auto !important;
+}
+.right-section-container.map-collapsed .resize-divider-vertical,
+.right-section-container.results-collapsed .resize-divider-vertical {
+    visibility: hidden;         /* keeps its 4px gap between the two title bars */
+    pointer-events: none;
+}
+
+/* Data Layers title in the same type as the Map Viewer / Results & Artifacts
+   titles below it (.panel-header h2: 0.72em -> 11.52px, #2c5f7c; Spatial
+   Analysis: 10px, --sa-ink, 750, .02em), and the same 18px caret. */
+.data-layers-panel .data-layers-header h2.dl-toggle {
+    font-size: var(--panel-title-size);   /* set with the other two titles (search --panel-title-size) */
+    font-weight: 700;
+    color: #2c5f7c;
+    gap: 4px;
+}
+body.mode-spatial-analysis .data-layers-panel .data-layers-header h2.dl-toggle {
+    font-size: 10px;
+    font-weight: 750;
+    color: var(--sa-ink);
+    letter-spacing: .02em;
+}
+.data-layers-panel .data-layers-header h2.dl-toggle .dl-caret {
+    width: 14px;
+    font-size: 18px;
+}
+
+/* Data Layers header: the add-layer icon moved after the title (so the title
+   lines up with Map Viewer / Results & Artifacts) and sits at the right,
+   just before the right-panel collapse button. */
+.data-layers-panel .data-layers-header .btn-add-layer {
+    margin-left: auto;
+}
+.data-layers-panel .data-layers-header .btn-add-layer + .btn-collapse-right-panel {
+    margin-left: 0;
+}
+/* The Data Layers box has 12px side padding; the Map Viewer / Results
+   headers 2px. Pull the header 10px left so the three titles start at the
+   same x (the layer list below keeps its padding). */
+.right-section-container .data-layers-panel .data-layers-header {
+    margin-left: -10px;
+}
+
+/* ── Results & Artifacts preview header: Add to Map / Download ─────────
+   Small outlined buttons with line icons (were large solid green/yellow
+   .btn-primary/.btn-secondary with emoji). Add to Map gets the accent colour. */
+.artifact-preview-title {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 160px;            /* below ~160px the buttons drop to the next line */
+    font-size: var(--preview-title-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.artifact-preview-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.artifact-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    font-size: var(--preview-button-size);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: #4a5d6b;
+    background: #fff;
+    border: 1px solid #cfd8df;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.artifact-action-btn:hover {
+    background: #f3f6f8;
+    border-color: #9fb0bc;
+    color: #1f2d3a;
+}
+.artifact-action-btn.primary {
+    color: #2c5f7c;
+    border-color: #9cc0d8;
+}
+.artifact-action-btn.primary:hover {
+    background: #eaf2f8;
+    border-color: #2c5f7c;
+}
+.artifact-action-btn svg { flex-shrink: 0; }
+
+/* "Geospatial File Detected" box in the file preview (was inline styles, a
+   4em filled map emoji and ~14.4px text). */
+.artifact-geo-info {
+    padding: 16px 14px;
+    background: #eef5fb;
+    border-radius: 8px;
+    text-align: center;
+    color: #4a5d6b;
+}
+.artifact-geo-icon {
+    width: 34px;
+    height: 34px;
+    color: #2c5f7c;
+    margin-bottom: 6px;
+}
+.artifact-geo-info p {
+    margin: 0;
+    font-size: var(--preview-text-size);
+    line-height: 1.5;
+}
+.artifact-geo-info strong {
+    color: #1f2d3a;
+}
+
+/* Spatial Analysis colour names, available in every mode. The Spatial
+   Analysis theme is off (UNIFORM_MODE_STYLE in script.js), but its workflow
+   viewer components (.sa-workflow-actions buttons, .sa-view-tab, .sa-progress,
+   .sa-status-badge, ...) read these names outside the theme. Without them the
+   Approve button kept its white text on no background and looked empty.
+   Only the names are defined here: page text and background stay as Research. */
+:root {
+    --sa-ink: #173443;
+    --sa-muted: #667b85;
+    --sa-brand: #0b746c;
+    --sa-brand-dark: #075c56;
+    --sa-brand-soft: #e7f4f1;
+    --sa-blue: #285f7a;
+    --sa-canvas: #edf2f3;
+    --sa-surface: #ffffff;
+    --sa-border: #d7e1e2;
+    --sa-border-strong: #bdcbce;
+    --sa-success: #237a57;
+    --sa-warning: #9a6817;
+    --sa-danger: #ad4141;
+}
+
+/* Add to Map while its layer loads ("Adding…"). */
+.artifact-action-btn:disabled {
+    cursor: progress;
+    opacity: 0.7;
 }

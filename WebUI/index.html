@@ -201,6 +201,15 @@
                                     <span class="convo-sort-icon">⇅</span>
                                     <span class="convo-sort-label" id="convo-sort-label">Newest</span>
                                 </button>
+                                <button class="convo-sort-btn" id="convo-import-btn"
+                                        onclick="openConversationImport()"
+                                        title="Import a conversation someone exported to a file"
+                                        aria-label="Import conversation from file">
+                                    <svg class="convo-ctrl-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/></svg>
+                                    <span class="convo-sort-label">Import</span>
+                                </button>
+                                <input type="file" id="convo-import-input" accept=".zip,application/zip"
+                                       style="display:none" onchange="importConversationFile(this)">
                             </div>
                         </div>
                         <div class="conversation-list" id="conversation-list">
@@ -514,12 +523,14 @@
                          closest('.sidebar-section') for collapse/expand. -->
                     <div class="sidebar-section data-layers-panel" id="data-layers-panel">
                         <div class="data-layers-header">
-                            <button class="btn-add-layer" onclick="addDataLayer()" title="Add Data Layer">
-                                <img src="icon/folder-plus.svg" alt="Add Data Layer" class="btn-add-layer-icon">
-                            </button>
                             <h2 class="dl-toggle" onclick="toggleDataLayersSection()" title="Collapse / expand">
                                 <span class="dl-caret">▾</span>Data Layers
                             </h2>
+                            <!-- Add-layer icon sits at the right, so the title lines up
+                                 with the Map Viewer / Results & Artifacts titles. -->
+                            <button class="btn-add-layer" onclick="addDataLayer()" title="Add Data Layer">
+                                <img src="icon/folder-plus.svg" alt="Add Data Layer" class="btn-add-layer-icon">
+                            </button>
                             <button class="btn-collapse-right-panel" onclick="toggleRightSidebar()" title="Collapse right panel">
                                 ◨
                             </button>
@@ -532,7 +543,9 @@
                     <!-- Map Viewer Section (Top Half) -->
                     <div class="map-section-embedded" id="map-section-embedded">
                         <div class="panel-header">
-                            <h2>Map Viewer</h2>
+                            <h2 class="dl-toggle panel-toggle" onclick="toggleRightPanelSection('map')" title="Collapse / expand" aria-expanded="true">
+                                <span class="dl-caret">▾</span>Map Viewer
+                            </h2>
                             <!-- Commented out: Map control buttons hidden
                             <button class="btn-icon" onclick="refreshMap()" title="Refresh map">↻</button>
                             -->
@@ -548,7 +561,9 @@
                     <!-- Results & Artifacts (Bottom Half) -->
                     <div class="results-section-main" id="results-section-main">
                         <div class="panel-header">
-                            <h2>Results & Artifacts</h2>
+                            <h2 class="dl-toggle panel-toggle" onclick="toggleRightPanelSection('results')" title="Collapse / expand" aria-expanded="true">
+                                <span class="dl-caret">▾</span>Results & Artifacts
+                            </h2>
                             <button class="btn-icon" onclick="clearResults()" title="Clear results">×</button>
                         </div>
                         <div class="results-content-main" id="results-content-main">
@@ -583,20 +598,48 @@
                                 <!-- Your sources (list-first) -->
                                 <div id="data-source-list" class="ds-list ds-card-grid"></div>
 
-                                <!-- Collapsible "new source" form (hidden until "Add data source") -->
+                                <!-- "Add data source" opens this chooser first: import a handbook
+                                     (click or drop a file), or start the form by hand / with AI.
+                                     Moved to the left panel with the form at runtime. -->
+                                <div class="ds-add-chooser" id="ds-add-chooser" style="display:none;">
+                                    <div class="ds-add-chooser-head">
+                                        <span>Add a data source</span>
+                                        <button type="button" class="ds-form-close" onclick="_dsShowAddChooser(false)" title="Cancel">&times;</button>
+                                    </div>
+                                    <div class="ds-dropzone" id="ds-dropzone" role="button" tabindex="0"
+                                         onclick="document.getElementById('ds-import-file').click()"
+                                         onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"
+                                         aria-label="Import a handbook file: drag it here or press to browse">
+                                        <svg class="ds-dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/></svg>
+                                        <div class="ds-dropzone-title">Import a handbook</div>
+                                        <div class="ds-dropzone-text">Drag a file here, or <span class="ds-dropzone-link">click to browse</span></div>
+                                        <div class="ds-dropzone-hint">.toml or .json handbook (or .py / .txt / .md)</div>
+                                    </div>
+                                    <div class="ds-add-chooser-or"><span>or</span></div>
+                                    <div class="ds-add-chooser-actions">
+                                        <button type="button" class="ds-btn-add" onclick="dsCreateHandbook()">Create a handbook</button>
+                                        <button type="button" class="ds-btn-import ds-btn-ai ds-chooser-ai" onclick="dsStartAiDraft()" title="Describe the source (ideally with its website or API-docs URL) and the AI drafts the handbook, code example and credentials.">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 14l.8 2 .2.05L22 17l-2 .95-.8 2-.8-2L16 17l2-.95.8-2z"/></svg>
+                                            Generate with AI
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Collapsible "new source" form (hidden until the user picks
+                                     Create a handbook / Generate with AI / an import) -->
                                 <div class="ds-form-card" id="ds-form-card" style="display:none;">
                                     <div class="ds-form-card-head">
                                         <span id="ds-form-title">New data source</span>
                                         <div class="ds-form-head-actions">
                                             <span id="ds-import-status" style="font-size:0.78em; color:#666; font-weight:400;"></span>
                                             <input type="file" id="ds-import-file" accept=".toml,.json,.py,.txt,.md" style="display:none;">
-                                            <button type="button" class="ds-btn-import ds-btn-ai" id="ds-ai-toggle" aria-expanded="false" onclick="toggleDsAiGen()" title="Let the AI draft the handbook, code example and credentials from a short description (and the source's website / API-docs URL).">
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 14l.8 2 .2.05L22 17l-2 .95-.8 2-.8-2L16 17l2-.95.8-2z"/></svg>
-                                                Generate with AI
-                                            </button>
                                             <button type="button" class="ds-btn-import" onclick="document.getElementById('ds-import-file').click()" title="Import a .toml/.json handbook to prefill every field, or a .py/.txt/.md file to fill the code or instructions.">
                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                                                 Import
+                                            </button>
+                                            <button type="button" class="ds-btn-import ds-btn-ai" id="ds-ai-toggle" aria-expanded="false" onclick="toggleDsAiGen()" title="Let the AI draft the handbook, code example and credentials from a short description (and the source's website / API-docs URL).">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 14l.8 2 .2.05L22 17l-2 .95-.8 2-.8-2L16 17l2-.95.8-2z"/></svg>
+                                                Generate with AI
                                             </button>
                                             <!-- TODO: replace href with the user-manual "Adding a data source" section URL -->
                                             <a id="ds-form-help-link" class="ds-form-help-icon" href="https://autonomousgis-agsi.github.io/AGSI/user_manual#data-sources-manual" target="_blank" rel="noopener noreferrer" title="How to add a data source (opens the user manual)" aria-label="How to add a data source">
@@ -631,7 +674,7 @@
                                         <input type="text" id="ds-name-input" placeholder="e.g., US Census demography">
                                     </div>
                                     <div class="form-group">
-                                        <label for="ds-desc-input">Brief Description</label>
+                                        <label for="ds-desc-input">Brief Description <span style="color:#a31b1b;">*</span></label>
                                         <textarea id="ds-desc-input" rows="3" placeholder="A few sentences: what data this source provides. The assistant uses this to decide when to pick it."></textarea>
                                     </div>
                                     <div class="form-group">

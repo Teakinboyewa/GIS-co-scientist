@@ -124,6 +124,19 @@ app.register_blueprint(map_interpreter_bp)
 # Initialize conversation history database
 init_db()
 
+# Bring the built-in data-source handbooks (DataRetriever_Handbooks/Handbooks)
+# up to date with the public GIS-co-scientist-catalog repo. Runs in the
+# background so startup never waits on the network; offline or on any error
+# the local catalog is kept as is. GIS_CATALOG_SYNC=0 turns it off.
+def _sync_catalog():
+    try:
+        from agents.data_agent import catalog_sync
+        print(f"[catalog] {catalog_sync.sync(keep_existing_keys=True)}")
+    except Exception as exc:
+        print(f"[catalog] sync skipped: {exc}")
+
+threading.Thread(target=_sync_catalog, name='catalog-sync', daemon=True).start()
+
 # Per-conversation latch: once we've linked a task_id for a conversation in this
 # process, skip the DB write on every subsequent streamed event. The SQL itself
 # is idempotent; the latch is just to avoid hammering the DB on chatty streams.

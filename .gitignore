@@ -11,6 +11,11 @@ agents/data_agent/DataRetriever_Handbooks/Backed up handbooks/
 # each user's private sources, and community submissions awaiting review.
 agents/data_agent/DataRetriever_Handbooks/Handbooks_user/
 agents/data_agent/DataRetriever_Handbooks/Handbooks_pending/
+# The built-in catalog, downloaded from GIS-co-scientist-catalog at startup
+# (agents/data_agent/catalog_sync.py); the catalog repo is its source of truth.
+agents/data_agent/DataRetriever_Handbooks/Handbooks/
+agents/data_agent/DataRetriever_Handbooks/Keys/
+agents/data_agent/DataRetriever_Handbooks/.catalog_sync.json
 
 # ---- Python ----
 __pycache__/

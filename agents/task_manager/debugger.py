@@ -230,7 +230,7 @@ def _build_tools(ctx):
     def list_directory_files(directory_path: str, extension: str = "") -> str:
         """List files in a directory, optionally filtered by extension.
         Use this to find the correct file path when a FileNotFoundError occurs.
-        Example: list_directory_files('C:/path/to/Outputs', '.csv')"""
+        Example: list_directory_files('C:/Users/you/project/Outputs', '.csv')"""
         try:
             if not os.path.isdir(directory_path):
                 return json.dumps({"error": f"Directory does not exist: {directory_path}"})

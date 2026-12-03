@@ -16,9 +16,8 @@ import os
 import hashlib
 from typing import Optional
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from utils.lazy_imports import lazy_pyplot
+plt = lazy_pyplot()  # matplotlib loads (with the Agg backend) on first use
 
 
 AUTO_DIR = os.path.join("figures", "auto")

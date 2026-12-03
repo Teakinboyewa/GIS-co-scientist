@@ -17,7 +17,9 @@ import os
 import json
 from typing_extensions import TypedDict
 from langgraph.graph import START, StateGraph, END
-from IPython.display import Image, display
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+Image = lazy_function("IPython.display", "Image")
+display = lazy_function("IPython.display", "display")
 
 from utils.config import load_configurations, resolve_output_dir
 from utils.llm_models import llm_model, llm_reasoning

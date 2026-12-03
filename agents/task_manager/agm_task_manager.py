@@ -16,12 +16,9 @@ api_key = helper.load_OpenAI_key()
 
 # '''
 
-try:
-    import ipywidgets as widgets
-
-    WIDGETS_AVAILABLE = True
-except ImportError:
-    WIDGETS_AVAILABLE = False
+from utils.lazy_imports import is_installed
+# ipywidgets (notebook UI) is imported only where widgets are built.
+WIDGETS_AVAILABLE = is_installed("ipywidgets")
 
 class TaskManager(Agent):
     """

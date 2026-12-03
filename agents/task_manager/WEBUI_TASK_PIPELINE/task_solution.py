@@ -4,21 +4,25 @@ import traceback
 import uuid
 import time
 
-import networkx as nx
+from utils.lazy_imports import lazy_module
+nx = lazy_module("networkx")  # loads on first use
 import utils.agm_helper as helper
 from utils.llm_models import llm_model, llm_reasoning
 from utils.agm_helper import get_ui_model, get_ui_reasoning_effort
 from utils.config import load_configurations
-from pyvis.network import Network
-from IPython.display import display, IFrame, clear_output
+from utils.lazy_imports import lazy_function
+# pyvis loads IPython and networkx with it (several seconds), so it loads on first use.
+Network = lazy_function("pyvis.network", "Network")
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+display = lazy_function("IPython.display", "display")
+IFrame = lazy_function("IPython.display", "IFrame")
+clear_output = lazy_function("IPython.display", "clear_output")
 import agents.task_manager.WEBUI_TASK_PIPELINE.task_solution_prompts as solution_prompts
 # import task_solution_prompts as solution_prompts
 
-try:
-    import ipywidgets as widgets
-    WIDGETS_AVAILABLE = True
-except ImportError:
-    WIDGETS_AVAILABLE = False
+from utils.lazy_imports import is_installed
+# ipywidgets (notebook UI) is imported only where widgets are built.
+WIDGETS_AVAILABLE = is_installed("ipywidgets")
 class Solution:
     """
     Class for providing analytical solution for tasks/steps. This class help to break task into operational steps
@@ -944,6 +948,7 @@ class Solution:
         Args:
             wait (bool): If True, blocks execution until user clicks Approve.
         """
+        import ipywidgets as widgets
         # Create output widget for displaying messages
         output = widgets.Output()
 

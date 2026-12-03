@@ -1,7 +1,10 @@
 from calendar import c
 import os
 import sys
-from IPython.display import display, HTML, Code
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+display = lazy_function("IPython.display", "display")
+HTML = lazy_function("IPython.display", "HTML")
+Code = lazy_function("IPython.display", "Code")
 
 from numpy import full
 

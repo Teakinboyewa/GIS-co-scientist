@@ -16,7 +16,10 @@ import os
 from typing import Optional
 from typing_extensions import TypedDict
 from langgraph.graph import START, StateGraph, END
-from IPython.display import Image, display, Markdown
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+Image = lazy_function("IPython.display", "Image")
+display = lazy_function("IPython.display", "display")
+Markdown = lazy_function("IPython.display", "Markdown")
 
 from agents.result_analysis_agent.result_analyzer import (
     collate_results as _collate,

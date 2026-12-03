@@ -7,11 +7,8 @@ import json
 import pandas as pd
 import numpy as np
 from typing import Dict, Any, List, Optional
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import (
-    mean_squared_error, r2_score, accuracy_score,
-    classification_report, confusion_matrix
-)
+# scikit-learn is imported inside the methods that fit and score models,
+# so starting the app doesn't load it (and SciPy) up front.
 import importlib
 
 
@@ -200,6 +197,8 @@ class ModelingTools:
         Returns:
             Dictionary with fitting results
         """
+        from sklearn.model_selection import train_test_split
+        from sklearn.metrics import accuracy_score, r2_score
         try:
             # Load data
             if data_path.endswith('.csv'):
@@ -283,6 +282,10 @@ class ModelingTools:
 
     def evaluate_model(self, model_name: str) -> Dict[str, Any]:
         """Evaluate a fitted model."""
+        from sklearn.metrics import (
+            mean_squared_error, r2_score, accuracy_score,
+            classification_report, confusion_matrix,
+        )
         if model_name not in self.fitted_models:
             return {"error": f"Model '{model_name}' not found. Fit the model first."}
 

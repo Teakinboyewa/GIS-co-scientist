@@ -32,11 +32,9 @@ task_manager = TaskManager()
 from agents.task_manager.WEBUI_TASK_PIPELINE.task_solution import Solution as BaseSolution
 
 
-try:
-    import ipywidgets as widgets
-    WIDGETS_AVAILABLE = True
-except ImportError:
-    WIDGETS_AVAILABLE = False
+from utils.lazy_imports import is_installed
+# ipywidgets (notebook UI) is imported only where widgets are built.
+WIDGETS_AVAILABLE = is_installed("ipywidgets")
 
 
 def _check_empty_data_files(created_files):

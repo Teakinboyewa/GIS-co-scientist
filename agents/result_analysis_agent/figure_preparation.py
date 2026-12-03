@@ -7,9 +7,8 @@ numbered figure catalog for use in result presentations and manuscripts.
 import os
 import json
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from utils.lazy_imports import lazy_pyplot
+plt = lazy_pyplot()  # matplotlib loads (with the Agg backend) on first use
 
 
 # ── Public API ───────────────────────────────────────────────────────────────

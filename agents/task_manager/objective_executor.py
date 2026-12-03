@@ -1,7 +1,9 @@
 import os
 import json
 
-from IPython.display import Image, display
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+Image = lazy_function("IPython.display", "Image")
+display = lazy_function("IPython.display", "display")
 
 import utils.agm_helper as helper
 from utils.llm_models import llm_model, llm_reasoning

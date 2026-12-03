@@ -6,7 +6,8 @@ import utils.prompts as prompts
 import utils.agm_helper as helper
 from utils.agm_helper import get_ui_model, get_ui_reasoning_effort
 from utils.output_path_guard import install_output_path_guard
-import networkx as nx
+from utils.lazy_imports import lazy_module
+nx = lazy_module("networkx")  # loads on first use
 
 
 class SpatialAnalysisExecutor():

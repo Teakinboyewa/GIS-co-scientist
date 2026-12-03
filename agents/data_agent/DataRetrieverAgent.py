@@ -10,7 +10,10 @@ import time
 import traceback
 from urllib.parse import urlsplit
 import geopandas as gpd
-from IPython.display import display, HTML, Code
+from utils.lazy_imports import lazy_function  # IPython loads on first use
+display = lazy_function("IPython.display", "display")
+HTML = lazy_function("IPython.display", "HTML")
+Code = lazy_function("IPython.display", "Code")
 
 from click import prompt
 import tomli
